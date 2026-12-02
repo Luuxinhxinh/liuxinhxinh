@@ -24,7 +24,7 @@ Atoll connects to the internet only for features you can see, and sends only wha
 Screenshots, text recognition (OCR), QR codes, screen recordings and the clipboard are processed locally and are never uploaded.
 Uninstalling Atoll removes the app; you can delete the folders above to remove your settings too.
 
-Questions: open an issue at https://github.com/Fuwni/dynamic-island-windows/issues
+Questions: open an issue at https://github.com/Luuxinhxinh/liuxinhxinh/issues
 
 ## Политика конфиденциальности (по-русски)
 
@@ -52,4 +52,4 @@ Atoll выходит в интернет только для функций, к�
 Скриншоты, распознавание текста (OCR), QR-коды, запись экрана и буфер обмена обрабатываются на компьютере и никуда не отправляются.
 Удаление Atoll удаляет программу; чтобы удалить и настройки, удалите папки выше.
 
-Вопросы: создайте issue на https://github.com/Fuwni/dynamic-island-windows/issues
+Вопросы: создайте issue на https://github.com/Luuxinhxinh/liuxinhxinh/issues

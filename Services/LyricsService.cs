@@ -35,7 +35,7 @@ public sealed partial class LyricsService
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
         // LRCLIB asks clients to say who they are (an identified client also gets a higher rate limit)
         var version = typeof(LyricsService).Assembly.GetName().Version?.ToString(3) ?? "1";
-        http.DefaultRequestHeaders.UserAgent.ParseAdd($"Atoll/{version} (+https://github.com/Fuwni/dynamic-island-windows)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd($"liuxinh/{version} (+https://github.com/Luuxinhxinh/liuxinhxinh)");
         return http;
     }
 

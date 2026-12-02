@@ -43,7 +43,7 @@ public partial class MainWindow
         new("sky", "Небо", false, "#2B5C8A", "#3B82F6", "ocean"),
     ];
 
-    private const string ThemeStoreUrl = "https://raw.githubusercontent.com/Fuwni/dynamic-island-windows/main/themes/themes.json";
+    private const string ThemeStoreUrl = "https://raw.githubusercontent.com/Luuxinhxinh/liuxinhxinh/main/themes/themes.json";
     private static string PhotoPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland", "island-photo.jpg");
 
     // ---------------------------------------------------------------- gallery

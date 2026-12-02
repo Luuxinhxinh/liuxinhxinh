@@ -35,7 +35,7 @@ public partial class MainWindow
     private readonly System.Diagnostics.Stopwatch _promoClock = new();
     private readonly List<(string Key, double T)> _captionLog = [];
     private Dictionary<string, (string Title, string Sub)> _captions = [];
-    private string _promoLink = "github.com/Fuwni/dynamic-island-windows";
+    private string _promoLink = "github.com/Luuxinhxinh/liuxinhxinh";
 
     private static Dictionary<string, (string, string)> PromoCaptions(string lang) => lang == "en"
         ? new()
