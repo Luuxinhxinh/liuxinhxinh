@@ -279,5 +279,7 @@
   "Chọn nơi lưu kết quả khi chuyển đổi, gộp, tách hoặc nén file": "Choose where converted, merged, split, or compressed files are saved",
   "Cùng thư mục file gốc": "Same folder as source",
   "Thư mục riêng": "Custom folder",
-  "Chọn thư mục lưu file sau xử lý": "Choose output folder for processed files"
+  "Chọn thư mục lưu file sau xử lý": "Choose output folder for processed files",
+  "Tự động kiểm tra cập nhật": "Auto-check for updates",
+  "Tự kiểm tra phiên bản mới trên GitHub và thông báo khi có bản cập nhật.": "Automatically check GitHub Releases and notify when a new version is available."
 }

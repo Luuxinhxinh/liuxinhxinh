@@ -655,6 +655,13 @@ public partial class SettingsWindow : Window
             _main.ApplyFromSettingsWindow(sceneChanged: true);
         });
 
+        AddToggleGroup(
+            ("Tự động kiểm tra cập nhật", "Tự kiểm tra phiên bản mới trên GitHub và thông báo khi có bản cập nhật.", () => _s.AutoUpdateCheck, v =>
+            {
+                _s.AutoUpdateCheck = v;
+                _s.Save();
+            }));
+
         // Feature overview list (matching Images 4-5 "Tính năng chính")
         ContentHost.Children.Add(new TextBlock { Text = L.T("Tính năng chính"), FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = BrushOf("#7E879A"), Margin = new Thickness(2, 4, 0, 8) });
         var featCard = MakeCard();
