@@ -1,0 +1,201 @@
+<Window x:Class="DynamicIsland.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="liuxinh · Công cụ &amp; Cài đặt"
+        Width="940" Height="650" MinWidth="780" MinHeight="500"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="CanResizeWithGrip"
+        FontFamily="Noto Sans, Noto Sans SC, Segoe UI Variable Text, Segoe UI"
+        Foreground="{DynamicResource SetHeadingText}">
+
+  <Window.Resources>
+    <SolidColorBrush x:Key="SetWindowBg" Color="#0F1117"/>
+    <SolidColorBrush x:Key="SetWindowBorder" Color="#242938"/>
+    <SolidColorBrush x:Key="SetChromeBg" Color="#0B0D12"/>
+    <SolidColorBrush x:Key="SetChromeBorder" Color="#1A1E2A"/>
+    <SolidColorBrush x:Key="SetTitleText" Color="#C8CFDE"/>
+    <SolidColorBrush x:Key="SetHeadingText" Color="#F2F4F8"/>
+    <SolidColorBrush x:Key="SetMutedText" Color="#9BA3B4"/>
+    <SolidColorBrush x:Key="SetDimText" Color="#5E6678"/>
+    <SolidColorBrush x:Key="SetNavHoverBg" Color="#151923"/>
+    <SolidColorBrush x:Key="SetNavActiveBg" Color="#1B2234"/>
+    <SolidColorBrush x:Key="SetNavActiveBorder" Color="#3858A8"/>
+    <SolidColorBrush x:Key="SetCardBg" Color="#151821"/>
+    <SolidColorBrush x:Key="SetCardBorder" Color="#222736"/>
+    <SolidColorBrush x:Key="SetSwitchTrack" Color="#2B3142"/>
+    <SolidColorBrush x:Key="SetBtnBg" Color="#1A1E2B"/>
+    <SolidColorBrush x:Key="SetBtnBorder" Color="#282E40"/>
+    <SolidColorBrush x:Key="SetBtnText" Color="#E8ECF4"/>
+
+    <Style x:Key="SideNavBtn" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{DynamicResource SetMutedText}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,1.5"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Bg" CornerRadius="10" Padding="12,8" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                           FontFamily="{StaticResource IconFont}" FontSize="14" Width="22"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SetNavHoverBg}"/>
+                <Setter Property="Foreground" Value="{DynamicResource SetHeadingText}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SetNavActiveBg}"/>
+                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource SetNavActiveBorder}"/>
+                <Setter Property="Foreground" Value="{DynamicResource SetHeadingText}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="CardBox" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource SetCardBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource SetCardBorder}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="18,14"/>
+      <Setter Property="Margin" Value="0,0,0,12"/>
+    </Style>
+
+    <Style x:Key="BlueSwitch" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid Width="42" Height="24">
+              <Border x:Name="Track" CornerRadius="12" Background="{DynamicResource SetSwitchTrack}"/>
+              <Border x:Name="Knob" Width="18" Height="18" CornerRadius="9" Background="White"
+                      HorizontalAlignment="Left" Margin="3,0,0,0"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Track" Property="Background" Value="#3B6AF6"/>
+                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                <Setter TargetName="Knob" Property="Margin" Value="0,0,3,0"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Border x:Name="RootBorder" CornerRadius="16" Background="{DynamicResource SetWindowBg}" BorderBrush="{DynamicResource SetWindowBorder}" BorderThickness="1">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="38"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+
+      <!-- Custom Title Bar -->
+      <Border x:Name="TitleBarBorder" Grid.Row="0" Background="{DynamicResource SetChromeBg}" CornerRadius="16,16,0,0"
+              MouseLeftButtonDown="TitleBar_MouseDown">
+        <DockPanel Margin="14,0,8,0">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Image x:Name="TitleLogoImg" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,8,0"/>
+            <TextBlock Text="liuxinh" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SetTitleText}" VerticalAlignment="Center"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <Button x:Name="ThemeModeBtn" MinHeight="26" Padding="10,4" Margin="0,0,6,0" Cursor="Hand"
+                    Click="ThemeMode_Click" ToolTip="Chuyển giao diện Sáng / Tối">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border Background="{DynamicResource SetBtnBg}" BorderBrush="{DynamicResource SetBtnBorder}" BorderThickness="1" CornerRadius="13" Padding="{TemplateBinding Padding}">
+                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                </ControlTemplate>
+              </Button.Template>
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="ThemeModeIco" Text="&#xE706;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource SetTitleText}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                <TextBlock x:Name="ThemeModeLabel" Text="Sáng" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SetTitleText}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button Content="&#xE921;" FontFamily="{StaticResource IconFont}" FontSize="10" Width="30" Height="26"
+                    Style="{StaticResource IconButton}" Foreground="{DynamicResource SetMutedText}" Click="Min_Click" ToolTip="Thu nhỏ"/>
+            <Button x:Name="MaxBtn" Content="&#xE922;" FontFamily="{StaticResource IconFont}" FontSize="10" Width="30" Height="26"
+                    Style="{StaticResource IconButton}" Foreground="{DynamicResource SetMutedText}" Click="Max_Click" ToolTip="Phóng to toàn màn hình"/>
+            <Button Content="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="10" Width="30" Height="26"
+                    Style="{StaticResource IconButton}" Foreground="{DynamicResource SetMutedText}" Click="Close_Click" ToolTip="Đóng"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <!-- Body -->
+      <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="222"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Sidebar -->
+        <Border x:Name="SidebarBorder" Grid.Column="0" Background="{DynamicResource SetChromeBg}" CornerRadius="0,0,0,16"
+                BorderBrush="{DynamicResource SetChromeBorder}" BorderThickness="0,1,1,0" Padding="14,14">
+          <DockPanel>
+            <!-- Brand Header with Transparent liuxinh Logo -->
+            <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,2,0,14">
+              <Image x:Name="SidebarLogoImg" Width="116" Height="116" RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center"/>
+              <TextBlock Text="Bản đầy đủ · Offline" FontSize="11" Foreground="{DynamicResource SetDimText}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+              <Button Content="Thoát liuxinh" Click="ExitApp_Click" Cursor="Hand"
+                      Foreground="{DynamicResource SetBtnText}" FontWeight="SemiBold" FontSize="12.5" Padding="0,9">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="B" Background="{DynamicResource SetBtnBg}" BorderBrush="{DynamicResource SetBtnBorder}" BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="B" Property="Background" Value="#DC2626"/>
+                        <Setter TargetName="B" Property="BorderBrush" Value="#EF4444"/>
+                        <Setter Property="Foreground" Value="White"/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+              </Button>
+              <TextBlock Text="liuxinh vẫn chạy ở khay hệ thống khi bạn đóng cửa sổ này."
+                         FontSize="10.5" Foreground="{DynamicResource SetDimText}" TextWrapping="Wrap" Margin="4,7,4,0"/>
+            </StackPanel>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel>
+                <RadioButton x:Name="NavTools" Style="{StaticResource SideNavBtn}" GroupName="SetNav" Tag="&#xE821;" Content="Công cụ" Checked="Nav_Checked"/>
+                <TextBlock Text="Cài đặt" FontSize="11" Foreground="{DynamicResource SetDimText}" FontWeight="SemiBold" Margin="10,10,0,4"/>
+                <RadioButton x:Name="NavGeneral" Style="{StaticResource SideNavBtn}" GroupName="SetNav" Tag="&#xE713;" Content="Chung" IsChecked="True" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavIsland" Style="{StaticResource SideNavBtn}" GroupName="SetNav" Tag="&#xE7F4;" Content="Dynamic Island" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavPets" Style="{StaticResource SideNavBtn}" GroupName="SetNav" Tag="&#xE76E;" Content="Thú cưng" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavWater" Style="{StaticResource SideNavBtn}" GroupName="SetNav" Tag="&#xE706;" Content="Uống nước" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavFriends" Style="{StaticResource SideNavBtn}" GroupName="SetNav" Tag="&#xE716;" Content="Bạn bè" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavCapture" Style="{StaticResource SideNavBtn}" GroupName="SetNav" Tag="&#xE722;" Content="Chụp &amp; Quay" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavFolders" Style="{StaticResource SideNavBtn}" GroupName="SetNav" Tag="&#xE8B7;" Content="Thư mục" Checked="Nav_Checked"/>
+                <RadioButton x:Name="NavAi" Style="{StaticResource SideNavBtn}" GroupName="SetNav" Tag="&#xE99A;" Content="Trợ lý AI" Checked="Nav_Checked"/>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+
+        <!-- Right Content -->
+        <Border Grid.Column="1" BorderBrush="{DynamicResource SetChromeBorder}" BorderThickness="0,1,0,0" Padding="26,20,18,18">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+            <StackPanel x:Name="ContentHost"/>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+    </Grid>
+  </Border>
+</Window>
