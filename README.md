@@ -10,10 +10,10 @@
 
 # liuxinh
 
-### The Dynamic Island–style island for Windows
+### Floating Dynamic Island for Windows 10 & 11
 
-**The iPhone "island", reimagined for your PC.**
-Music with live lyrics & smart playlists, 2-way LAN file/text sharing, offline PDF & Office tools, AI Agent live monitoring, weather with GPS/coordinates, timers, screenshots with OCR & translation, clipboard history, notes, calendar, notifications, and an interactive pet — all in one smooth, 60 FPS springy island at the top of the screen.
+**A fast, 60 FPS desktop island at the top of your screen.**
+Music with live lyrics, saved track links & smart playlists, 2-way LAN file/text sharing, 19+ offline PDF & Office tools, AI Agent live monitoring, weather with GPS/coordinates, timers, screenshots with OCR & translation, clipboard history, bookmarks, notes, calendar, mini task manager, and custom animated pets — all in one smooth, springy island.
 
 **English** · [Русский](README.ru.md)
 
@@ -24,8 +24,8 @@ Music with live lyrics & smart playlists, 2-way LAN file/text sharing, offline P
 
 </div>
 
-> 🌍 **8 languages:** Tiếng Việt, English, Русский, Українська, Español, Deutsch, Português, 中文 — picked automatically from Windows,
-> or in **Settings → General → Language** (applies to both the Island and Settings window).
+> 🌍 **8 languages:** Tiếng Việt, English, Русский, Українська, Español, Deutsch, Português, 中文 — auto-detected from Windows,
+> or switchable in **Settings → General → Language** (applies to both the Island and the Settings window).
 
 ---
 
@@ -33,11 +33,12 @@ Music with live lyrics & smart playlists, 2-way LAN file/text sharing, offline P
 
 - [What's new in liuxinh](#whats-new-in-liuxinh)
 - [Features](#features)
+- [Offline Office & Smart File Tools](#offline-office--smart-file-tools)
+- [Pets & Custom Pet Studio](#pets--custom-pet-studio)
+- [AI Agents & Antigravity Live](#ai-agents--antigravity-live)
 - [Install (2 minutes, no admin rights)](#install)
 - [How to use it](#how-to-use-it)
 - [Keyboard shortcuts](#keyboard-shortcuts)
-- [Characters](#characters)
-- [AI Agents & Claude Code on the island](#ai-agents--claude-code-on-the-island)
 - [Privacy and security](#privacy-and-security)
 - [FAQ](#faq)
 - [Build from source](#build-from-source)
@@ -47,62 +48,21 @@ Music with live lyrics & smart playlists, 2-way LAN file/text sharing, offline P
 ## What's new in liuxinh
 
 ### Latest upgrades
-- 🧰 **19+ Offline Office & File Tools + Smart File Drop:** Drag and drop any file onto the Island or Settings dropzone to auto-detect matching tools (Word/Excel/PPT/Images → PDF, Merge/Split/Compress PDF, PDF → PNG/Word, Image Convert/Compress, ZIP Pack/Unpack, Merge Excel/Word, QR Scanner, Screen OCR, Color Picker, Clean Text, AI Document Reader) with **customizable output folder** in Settings.
-- 📱 **Redesigned 2-Way LAN Share (Files + Text & Links):** Scan the QR code on your phone (Wi-Fi or Windows Mobile Hotspot) to send/receive files, photos, videos, **links, and text** both ways with device approval and per-device targeting.
-- 🎵 **Heart = Save Track + Link & Smart Playlists:** Liking any playing track saves its title + direct browser tab URL; organize tracks into custom playlists (`Tất cả`, `Chill`, `Code`, or your own), group by site, merge YouTube tracks into **1 `watch_videos` tab**, or play mixed web tracks sequentially inside **1 reused `WebView2` tab** with autoplay.
-- 🤖 **Agent Tab & Antigravity Live:** Real-time mirror of active Antigravity conversations alongside local `Claude Code`, `Gemini CLI`, and `Codex CLI` integration.
-- ⚡ **Locked 60 FPS Transitions & Smooth Pets:** Eliminated per-frame `CombinedGeometry`/redundant `Clip` passes during Island morphs, deferred heavy tab builds until animations settle, and upgraded pet bounce/wave curves (`QuadraticBezierTo`) for stutter-free motion.
+- 🐾 **Pet Studio · Custom Cutout:** Import any photo (`PNG`, `JPG`, `WebP`, or paste `Ctrl+V`), auto-remove background, split **Head / Body** rigs, attach animated eyes & accessories, and pick motion styles (**Bouncy**, **Smooth Float**, **Bass Beat**). Pets can also float in a **Detached Pet Orb** with liquid metaball merge or hop out to chase your cursor.
+- 🧰 **19+ Offline Office & File Tools + Smart File Drop:** Drop any file onto the Island or Settings dropzone to auto-surface matching tools (Word/Excel/PPT/Images → PDF, Merge/Split/Compress PDF, PDF → PNG/Word, Image Convert/Compress, ZIP Pack/Unpack, Merge Excel/Word, QR, OCR, Color Picker, AI Document Reader) + configurable **Processed Files Output** folder in Settings.
+- 📱 **Redesigned 2-Way LAN Share (Files + Text & Links):** Scan the QR code over Wi-Fi or Windows Mobile Hotspot to send/receive files, photos, videos, **links, and text** both ways with device approval, per-device targeting, and 1-click Copy/Open.
+- 🎵 **Heart = Save Track + Link & Smart Playlists:** Liking any playing track saves its title + direct browser tab URL; organize tracks into custom playlists (`Tất cả`, `Chill`, `Code`, or your own), group by source, merge YouTube tracks into **1 `watch_videos` tab**, or play mixed web tracks sequentially inside **1 reused `WebView2` tab** with autoplay.
+- 🤖 **Agent Tab & Antigravity Live:** Real-time mirror of active Antigravity conversations alongside local `Claude Code`, `Gemini CLI`, and `Codex CLI`, plus an Antigravity quota bar on Home.
+- 👥 **1-Tap LAN Friends:** Pair with friends using a single 8-character code or LAN IP (only one side enters the code), see live online/activity status, and send pet sticker reactions.
+- ⚡ **Locked 60 FPS Animations & Smooth Wave/Pet Curves:** Removed per-frame `CombinedGeometry`/redundant `Clip` passes during morphs, deferred heavy tab builds until transitions finish, and upgraded pet bounce & water wave (`QuadraticBezierTo`) rendering.
 - 📍 **Exact Weather Coordinates & GPS:** Added a **Windows Location GPS** button and direct `lat, lon` coordinate parsing + district/ward Nominatim lookup.
-- 🐾 **Custom Pet Studio, Detached Pet Orb & LAN Friends:** Upload custom PNGs or split head/body rigs, let your pet float in a detached orb or chase your cursor, and pair with friends via a 1-side friend code with live status & stickers.
-- 🪟 **Redesigned Settings & Full 8-Language Localization:** Dark & Light Settings themes, Quick Tools popup hub, and full translation across both the Island and Settings window.
+- 🪟 **Redesigned Settings, Quick Tools Hub & Dark/Light Modes:** Unified sidebar Settings window with Dark/Light theme toggle, Quick Tools capsule popup, and full 8-language translation.
 
-### Earlier, in 1.8
-- ↔️ **Resize the island by pulling its edge**, and **arrange it your way**: drag tabs and Home buttons into your order, hide what you don't use, choose what the idle pill shows.
-- 🎚️ **App volume**: a slider for every program that makes sound, plus a built-in **Mini Task Manager** (`System` tab).
-- 👋 **Welcome steps** on the first start, and a **Check** page in settings that says what works, what doesn't and why — with a fix button.
-- 🔊 **Volume and brightness** beside the island while they change.
-- 📦 **Long jobs** (copying, unpacking, encoding) show in the pill with a ring.
-- 💬 **Messages even without the Windows notification center** ("new message", from the messenger's unread counter).
-- 📅 **Join a call** from a calendar notice in one click.
-- 🫧 **Glass keeps working** while the island is visible to screenshots and screen recording.
-- 🎨 **Your own theme**, shared as one line of text, plus **18+ built-in skins** and custom photo backdrops.
-- 🖥️ **Follows the mouse to another monitor** (optional).
-
-### Earlier, in 1.7
-- 🫧 **1.7.1 — Liquid glass**: clear frosted glass that bends what's behind it at the edges, with a thin colour fringe; no grey flash when the island opens.
-- 🌸☀️🍂❄️ **Season themes**: animated spring, summer, autumn and winter scenes inside the island.
-- 🧠 **Smart island**: opens on what matters now or on your usual tab, stays quiet while you type, saves battery.
-- 🎧 **Discord call** as its own little island beside the main one.
-- 🖐️ **Dragging** follows the cursor without lag.
-
-### Earlier, in 1.6
-- 🛠️ **1.6.1**: FPS in games without signing out, weather without a VPN, Caps Lock / layout no longer fold the island, NVIDIA recording works, a smoothness report.
-- 📏 **Island size** from 80 to 130 %, and **lock in place** so it can't be dragged.
-- 🙈 **Hide over chosen apps** (a windowed game, a call app) and a switch to **show or hide the island in screenshots** and screen sharing.
-- ⌨️ **Caps Lock and keyboard layout** notices on the island.
-- 📝 **Notes** keep long pasted texts in full; Shift+Enter for a new line.
-- 💬 **Larger chat** so sign-in captchas fit. 🛡️ The **VPN tile** opens your VPN app (Happ, Hiddify, v2rayN, Amnezia…).
-
-### Earlier, in 1.5
-- 🪶 **Smoother**: steady 60 fps animations, a drag that follows the mouse, light graphics for weak PCs.
-- 🎵 **Music**: a wave that moves with the sound, repeat for any player, ♥ favourites, Yandex Music.
-- 🔀 **Several activities at once**: the mouse wheel over the pill switches between a call, the music, a timer…
-- ⌨️ **Ctrl+Alt+O** opens the island. 🎨 **Themes**, an online theme gallery and your own photo.
-- 🤖 **Codex** on the island and **9 AI assistants** in the chat.
-- 🔒 Passwords from password managers stay out of the clipboard history.
-
-### Earlier, in 1.4
-- 🚀 **Apps on Home**: your favourite programs in one row at the bottom of the island. Press **+**, type a name, done (Microsoft Store apps too).
-- 🎛️ **Control center**: Wi‑Fi, Bluetooth, airplane mode, VPN, battery, lock / sleep / restart / shut down.
-- 🧹 **Clean desktop**: hide the desktop icons with one toggle; the taskbar stays.
-- 🎮 **FPS in games**: the pill shows the game's frame rate with CPU / GPU load.
-- 👆 **Click outside to close** the open island.
-
-### Earlier, in 1.1 – 1.3
-The full list is in **[CHANGELOG.md](CHANGELOG.md)**. Highlights:
-- 🧸 **37 characters** live in the pill *and* in the open menu, react to what you do, and show **7 emotions** on click; **Hand-drawn mode** (12 fps ink boil).
-- 💧 **Reactive reach**, frosted glass, shimmering glow, **Docked notch mode**, **Command bar** (`Alt+Space` / `Ctrl+Alt+Space`), **File Shelf**, and **Text tools**.
-- 🌍 **8 languages** with localized dates, units, and natural-language reminders.
+### Earlier milestones (1.1 – 1.8)
+- ↔️ **Edge-drag resize & customizable layout:** Drag tabs and Home buttons into your order, hide unused tabs, configure idle pill display (time/date/weather/battery).
+- 🎚️ **App volume & Mini Task Manager:** Per-app volume sliders, CPU/GPU/RAM cards, process list (`Apps`/`All`, sort by `RAM`/`CPU`/`A-Z`, End Task, Open Folder), Discord call pill, Focus mode, mic/camera privacy indicators, and headset battery.
+- 🫧 **Liquid glass, 18+ Skins & 4 Seasonal Scenes:** Frosted glass with edge refraction, built-in landscape/dream/dark-art skins, custom photo backdrop, 12+ audio-reactive border effects (`Wave`, `Aurora`, `Neon`, `EQ`, `Breathe`, `Heartbeat`, `Sparkle`…), and animated `Spring`, `Summer`, `Autumn`, `Winter` particle scenes.
+- 💬 **Web AI Chat, Clipboard, Notes, Bookmarks, Calendar & Widgets:** Embedded Web AI (Claude, Gemini, ChatGPT, DeepSeek), Clipboard history with image zoom & text utilities, Notes, Bookmarks, ICS/natural-language Calendar, and 9 desktop/island widgets.
 
 ---
 
@@ -110,50 +70,46 @@ The full list is in **[CHANGELOG.md](CHANGELOG.md)**. Highlights:
 
 <p align="center">
   <img src="docs/screenshots/en/home.png" width="49%" alt="Home">
-  <img src="docs/screenshots/en/music.png" width="49%" alt="Music">
+  <img src="docs/screenshots/en/music.png" width="49%" alt="Music & Lyrics">
 </p>
 <p align="center">
-  <img src="docs/screenshots/en/weather.png" width="49%" alt="Weather">
-  <img src="docs/screenshots/en/timer.png" width="49%" alt="Timer">
+  <img src="docs/screenshots/en/weather.png" width="49%" alt="Weather with GPS & Coordinates">
+  <img src="docs/screenshots/en/timer.png" width="49%" alt="Timer, Pomodoro & Stopwatch">
 </p>
 
-**Collapsed**, the island shows the time and weather, and switches to a "live activity" when something happens:
+**Collapsed**, the island shows the time, date, weather, and notification count, and switches automatically to a "live activity" when something happens:
 
-| | |
+| Activity | What shows on the pill |
 |---|---|
-| 🎵 **Music** | cover art and an equaliser; optionally the current lyric line right in the pill (karaoke) |
-| ⏱ **Timer / Pomodoro / stopwatch** | progress ring and countdown |
-| ⬇️ **Downloads** | file name and speed, a notice when it's done |
-| 📅 **Calendar** | "Call · in 12 min" and a reminder 10 minutes before |
-| 🎧 **Discord** | "in a channel" / "speaking" during a call |
-| 🌙 **Do not disturb** | how much quiet time is left |
-| 🎮 **Game mode** | CPU / GPU / RAM instead of hiding completely in games |
-| 🟠🟢 **Mic and camera** | dots like on iPhone while something uses them |
-| 💬 **Messages** | Telegram, Discord, Viber… pop up on the island with an unread counter |
-| 🤖 **Claude Code & Agents** | permission requests with Allow / Deny buttons, Antigravity Live status |
+| 🎵 **Music** | cover art, spectrum equaliser, and optional synced karaoke lyric line right inside the pill |
+| ⏱ **Timer / Pomodoro / Stopwatch** | progress ring and live countdown |
+| ⬇️ **Long Jobs & Transfers** | progress ring for zipping, converting, or LAN file transfers |
+| 📅 **Calendar** | upcoming event countdown and 1-click meeting join |
+| 🎧 **Discord** | separate side pill showing active voice channel / speaking state |
+| 🌙 **Do Not Disturb** | remaining focus time |
+| 🎮 **Game Mode** | live FPS, CPU, and GPU load overlay |
+| 🟠🟢 **Mic & Camera** | active privacy dots whenever an app uses your mic or camera |
+| 💬 **Messages & Friends** | unread counter and incoming friend stickers / LAN messages |
+| 🤖 **AI Agents** | live Antigravity status and Claude Code Allow / Deny prompts |
 
-**Expanded**, the island includes:
+**Expanded**, the island gives you full access to every workspace tab:
 
-| Page | What it does |
+| Tab | What it does |
 |---|---|
-| 🏠 Home | quick actions: region / full screenshot, text from screen (OCR), QR code, colour picker, clean text, screen recording, custom apps; mini player and weather |
-| 🎵 Music | any player in Windows volume flyout (Spotify, browsers, Apple Music, SoundCloud, AIMP…); seek, per-app volume, synced lyrics from [LRCLIB](https://lrclib.net), saved track links & smart playlists |
-| ☀️ Weather | city, district/ward, **GPS button**, or `lat, lon` coordinates: wind compass, humidity, pressure, sun arc, UV, rain, hourly forecast ([Open-Meteo](https://open-meteo.com) + OpenStreetMap Nominatim) |
-| 💬 Web AI | Claude, Gemini, ChatGPT, or DeepSeek inside the island; sign in once, no API keys |
-| 🤖 Agent | **Antigravity Live** realtime mirror + `Claude Code`, `Gemini CLI`, and `Codex CLI` |
-| 📤 Share | 2-way LAN file, photo, video, **text & link** transfer between PC and phone via QR |
-| ⏱ Timer | timer, Pomodoro (can turn on Do Not Disturb), stopwatch |
-| 📋 Clipboard | copied items (text, images with zoom preview, files), drag-out, folders, file shelf, and text tools |
-| 📝 Notes | quick notes with folders; Enter saves, Shift+Enter is a new line |
-| 🔖 Bookmark | pinned files, folders, and web URLs organized into folders |
-| 👥 Friends | 1-code 2-way LAN friend pairing, live activity status, and pet stickers |
-| 📅 Calendar | reminders in plain words (`18:30`, `tomorrow 9:00`, `in 20 min`) and Google / Outlook calendar via ICS |
-| 🖥 System | CPU / GPU / RAM, **Mini Task Manager**, Discord mic & deafen, Do Not Disturb, mic/camera privacy, headset battery |
-| 🧩 Widgets | customizable desktop/island widgets (Clock, EQ, Lyrics, Music, Notes, Photos, System, Visualizer, Weather) |
-| ⚙️ Settings & Tools | 19+ offline PDF/Office/Image/ZIP tools, Smart Drop, Skins, Custom Pet Studio, Water Reminder, Capture & Language |
-
-**Also:** a screenshot editor with pen, marker, eraser, OCR, translation and QR; drag a file onto the island to auto-suggest matching tools, share, zip or convert it;
-drag the island anywhere or **flick it up** to hide it; it hides itself in games and fullscreen video; dark and light themes.
+| 🏠 **Home** | quick actions (`Screenshot`, `QR code`, `Color picker`, `Clean text`, `Record screen`), mini music player, weather card, notification stack, pinned apps, and **Antigravity quota bar** |
+| 🎵 **Music** | controls Spotify, Chrome/Edge/Firefox, YouTube, SoundCloud, Apple Music, local files & radio; synced lyrics ([LRCLIB](https://lrclib.net)), **Heart = save track + direct link**, and **Smart Playlists** (auto-group by site & reuse single tab) |
+| ☀️ **Weather** | city, district/ward, **Windows GPS button**, or exact `lat, lon` coordinates: wind compass, humidity, pressure, sun arc, UV index, precipitation, hourly forecast ([Open-Meteo](https://open-meteo.com) + Nominatim) |
+| 📝 **Notes** | quick notes organized by folder (`Enter` saves, `Shift+Enter` new line) |
+| 📋 **Clipboard** | copied text & image previews with drag-out and folders, **File Shelf**, and **Text Tools** (`Layout`, `UPPER`, `lower`, `Sentence case`, `Transliterate`, `Plain text`, `JSON`, `Base64`, `URL`, `QR`, `Translate`) |
+| ⏱ **Timer** | countdown timer, Pomodoro (optional Do Not Disturb), stopwatch |
+| 📤 **Share** | 2-way LAN file, photo, video, **text & link** transfer between PC and phone via QR (supports Wi-Fi & Windows Mobile Hotspot) |
+| 🔖 **Bookmarks** | pinned files, folders, and web URLs organized into folders |
+| 🤖 **Agent** | **Antigravity Live** realtime conversation viewer + `Claude Code`, `Gemini CLI`, `Codex CLI` |
+| 👥 **Friends** | 1-side friend code pairing on LAN, live status, and pet reaction stickers |
+| 🖥 **System** | Control Center (Wi-Fi, Bluetooth, Airplane, VPN, Clean Desktop, Power), CPU/GPU/RAM, per-app volume sliders, **Mini Task Manager**, Discord/Focus/Privacy/Battery |
+| 📅 **Calendar** | natural-language reminders (`18:30`, `tomorrow 9:00`, `in 20 min`) and Google/Outlook ICS sync |
+| 🧩 **Widgets** | Clock, EQ, Lyrics, Music, Notes, Photos, System, Visualizer, Weather |
+| ⚙️ **Settings & Tools** | full Settings window (`Dark`/`Light`), **19+ offline file tools**, Skins, Custom Pet Studio, Water Reminder, Capture & Language |
 
 <p align="center">
   <img src="docs/screenshots/en/clipboard.png" width="49%" alt="Clipboard History">
@@ -167,6 +123,39 @@ drag the island anywhere or **flick it up** to hide it; it hides itself in games
   <img src="docs/screenshots/en/bookmarks.png" width="49%" alt="Bookmarks">
   <img src="docs/screenshots/en/system.png" width="49%" alt="System & Mini Task Manager">
 </p>
+
+---
+
+## Offline Office & Smart File Tools
+
+`liuxinh` includes **19+ local, zero-cloud file tools** accessible from the **Quick Tools** button on the top bar or **Settings → Tools**:
+
+- **Smart File Drop:** Drag and drop any file onto the Island or Settings dropzone to automatically highlight matching tools for `.pdf`, `.docx`, `.pptx`, `.xlsx`, images, or `.zip`.
+- **PDF & Office:** Word/Excel/PowerPoint/Images → PDF, Merge PDF, Split PDF, Compress PDF, PDF → PNG images, PDF → Word/Text (WinRT OCR), Merge Excel/CSV, Merge Word/Text, AI Document Reader (`.pdf`, `.pptx`, `.docx`).
+- **Images, Archives & Screen:** Image format conversion (`PNG`/`JPG`/`WebP`/`BMP`), Image compression, ZIP pack/unpack, QR Scanner, Screen OCR, Color Picker, Clipboard Text Cleaner.
+- **Custom Output Location:** Save results next to the source file (default) or to a dedicated folder configured in **Settings → Tools → Processed Files Output**.
+
+---
+
+## Pets & Custom Pet Studio
+
+<p align="center">
+  <img src="docs/screenshots/en/settings-pets.png" width="49%" alt="Settings & Custom Pet Studio">
+  <img src="docs/screenshots/en/friends.png" width="49%" alt="LAN Friends & Pet Reactions">
+</p>
+
+- **Pet Studio · Custom Cutout:** Import any photo (`PNG`, `JPG`, `WebP`, or `Ctrl+V` from Clipboard), automatically remove the background, optionally split **Head / Body** for rigged bounce, add animated eyes or headphones, and pick a motion style (**Bouncy**, **Smooth Float**, **Bass Beat**).
+- **Detached Pet Orb & Cursor Walker:** Float your pet inside a circular orb beside the compact pill that liquid-merges into the Island when expanded, or let it hop out and chase your cursor across the screen.
+- **37 Built-in Characters:** Eyes, Cat, Ghost, Robot, Fish, Planet, Slime, Pulse, Bunny, Owl, Dino, Star, Cloud, Claude, Claude Code, Dog, Fox, Panda, Bear, Frog, Penguin, Chick, Pig, Koala, Mouse, Bee, Octopus, Mushroom, Cactus, Alien, Bat, Moon, Sun, Flame, Drop, Heart, Pumpkin — with blinking, cursor-following eyes, music dance, sleep mode, 7 click emotions, and optional 12 fps hand-drawn mode.
+
+---
+
+## AI Agents & Antigravity Live
+
+<p align="center"><img src="docs/screenshots/en/agent.png" width="60%" alt="Agent Tab & Antigravity Live"></p>
+
+- **Antigravity Live:** Mirrors your active Antigravity session in real time inside the **Agent** tab, plus shows live model & token quota on the **Home** tab.
+- **Claude Code / Gemini CLI / Codex CLI:** Chat directly with local CLI agents or handle **Claude Code** tool permission prompts (**Allow / Deny / In terminal**) right from the island.
 
 ---
 
@@ -194,12 +183,12 @@ drag the island anywhere or **flick it up** to hide it; it hides itself in games
 
 | Do this | What happens |
 |---|---|
-| Hover the island | it opens (or on click — see Settings) |
-| Move the mouse away | it folds back |
-| **Drag** it | it moves anywhere and remembers the spot |
-| **Flick up** | it hides; a thin strip stays at the top |
-| Click / pull the strip | it comes back |
-| **Click the character** | it shows a random emotion 🙂 |
+| Hover or click the island | it opens (configurable in Settings) |
+| Move the mouse away / click outside | it folds back |
+| **Drag** it | moves anywhere and remembers position per monitor / app |
+| **Flick up** | hides it into a thin top handle |
+| Click / pull the handle | brings it back |
+| **Click the pet** | shows a random emotion 🙂 |
 | Right-click | menu: hide, theme, settings, exit |
 | Drop a file on it | smart file tools (PDF, images, ZIP, LAN share) |
 
@@ -211,44 +200,9 @@ drag the island anywhere or **flick it up** to hide it; it hides itself in games
 | `Ctrl` + `Alt` + `S` | screenshot of a region |
 | `Ctrl` + `Alt` + `R` | start / stop screen recording |
 | `Ctrl` + `Alt` + `T` | dark ↔ light theme |
-| `Alt` + `Space` or `Ctrl` + `Alt` + `Space` | command bar (another shortcut or none: Settings → General) |
+| `Alt` + `Space` or `Ctrl` + `Alt` + `Space` | command bar (configurable in Settings) |
 
 In the screenshot editor: `Ctrl+Z` undo, `Ctrl+C` copy, `Ctrl+S` save, `Esc` close.
-
----
-
-## Characters
-
-<p align="center">
-  <img src="docs/screenshots/en/settings-pets.png" width="49%" alt="Settings & Custom Pet Studio">
-  <img src="docs/screenshots/en/friends.png" width="49%" alt="LAN Friends & Pet Reactions">
-</p>
-
-<p align="center"><img src="docs/screenshots/characters.png" width="80%" alt="Built-in characters"></p>
-
-Pick one in **Settings → Pets** (37 built-in characters or import your own PNG in **Custom Pet Studio**). It lives in the pill, detached orb, or open menu, and it:
-
-- follows the cursor with its eyes and blinks;
-- dances to music, thinks while AI agents work, and falls asleep when you're away;
-- hops when you press buttons or switch pages, cheers when you switch something on, types along when you type;
-- can hop out of the detached orb and chase your cursor around the screen.
-
-**Click it** for one of seven emotions: love, anger, surprise, sadness, dizziness, laughter or cool sunglasses.
-
-<p align="center"><img src="docs/screenshots/emotions.png" width="95%" alt="Seven emotions"></p>
-
-**Claude** is the orange starburst and **Claude Code** is the pixel mascot that types on a laptop when you chat. **Hand-drawn mode** animates characters on twos (12 fps) with a trembling ink outline.
-
-<p align="center"><img src="docs/screenshots/chat-buddy-sketch.png" width="90%" alt="Claude Code typing on a laptop, hand-drawn"></p>
-
----
-
-## AI Agents & Claude Code on the island
-
-<p align="center"><img src="docs/screenshots/en/agent.png" width="60%" alt="Agent Tab & Antigravity Live"></p>
-
-- **Antigravity Live:** Mirrors your active Antigravity session in real time inside the **Agent** tab.
-- **Claude Code / Gemini CLI / Codex CLI:** Connect your local CLI tools and handle permission prompts (**Allow / Deny / In terminal**) right on the island.
 
 ---
 
@@ -260,12 +214,12 @@ Pick one in **Settings → Pets** (37 built-in characters or import your own PNG
 |---|---|---|
 | Weather | open-meteo.com / nominatim.openstreetmap.org | your city name / coordinates |
 | Lyrics | lrclib.net | track title and artist |
-| "Translate" in screenshot editor | translate.googleapis.com | the recognised text, **only when you click** |
+| "Translate" in screenshot editor / Text tools | translate.googleapis.com | the text you choose to translate |
 | Web AI Chat | the chat site you picked | what you type into the chat |
 | Calendar | your ICS link | — |
-| LAN Share & Friends | Local Wi-Fi / Hotspot only | files/text/stickers between your devices |
+| LAN Share & Friends | Local Wi-Fi / Hotspot only | files, text, and stickers between your devices |
 
-OCR, PDF/Office tools, QR codes, screen recording, and clipboard history work **100% locally**. Settings and notes are in `%APPDATA%\DynamicIsland`, chat logins in `%LOCALAPPDATA%\DynamicIsland\WebView2`, and logs in `%LOCALAPPDATA%\DynamicIsland\log.txt`.
+OCR, PDF/Office tools, QR codes, screen recording, and clipboard history work **100% locally**. Settings and notes are stored in `%APPDATA%\DynamicIsland`, WebView2 profiles in `%LOCALAPPDATA%\DynamicIsland\WebView2`, and logs in `%LOCALAPPDATA%\DynamicIsland\log.txt`.
 
 Security measures are described in **[SECURITY.md](SECURITY.md)**.
 
@@ -277,7 +231,7 @@ Security measures are described in **[SECURITY.md](SECURITY.md)**.
 
 **Is there a Linux or macOS version?** No, Windows 10 and 11 only (built with WPF).
 
-**Does it need the internet?** Only for weather, song lyrics/translation, Web AI chats, updates, and optional web music. All PDF/Office/Image/ZIP tools, OCR, QR, screen recording, clipboard, and LAN Share work offline/on local Wi-Fi.
+**Does it need the internet?** Only for weather, song lyrics/translation, Web AI chats, updates, and optional web music. All 19+ PDF/Office/Image/ZIP tools, OCR, QR, screen recording, clipboard, and LAN Share work offline / on local Wi-Fi.
 
 **The blue "Windows protected your PC" window.** The app isn't signed with a paid certificate. Click *More info → Run anyway*.
 
@@ -310,8 +264,8 @@ dotnet publish DynamicIsland.csproj -c Release -r win-x64 --self-contained true 
 ```text
 liuxinhxinh/
 ├── Island/          # MainWindow partial modules (Media, Weather, Share, Agent, Tools, TaskMgr, PetOrb, Liquid, Glass…)
-├── Services/        # Core services (LanShareService, OfficeToolsService, WeatherService, Loc, Settings, Updater…)
-├── Views/           # Custom WPF controls & windows (SettingsWindow, CharacterView, IslandEffectView…)
+├── Services/        # Core services (LanShareService, OfficeToolsService, WeatherService, CustomPetService, Loc, Settings…)
+├── Views/           # Custom WPF controls & windows (SettingsWindow, CustomPetStudioWindow, CharacterView, IslandEffectView…)
 ├── Assets/          # App icon/logo, skins, localization tables (vi, en, ru, uk, es, de, pt, zh)
 ├── tests/           # Unit & render tests
 ├── MainWindow.xaml(.cs)
