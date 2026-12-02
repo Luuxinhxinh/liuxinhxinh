@@ -20,8 +20,23 @@ public partial class MainWindow
 
     private void InitUpdates()
     {
-        // Auto-updates disabled for custom liuxinh build
-        UpdatesTile.Visibility = Visibility.Collapsed;
+        if (AppPackage.IsPackaged)
+        {
+            UpdatesTile.Visibility = Visibility.Collapsed;
+            return;
+        }
+        UpdatesTile.Visibility = Visibility.Visible;
+        AutoUpdateSwitch.IsChecked = _settings.AutoUpdateCheck;
+        RefreshUpdateUi();
+        if (IsToolRun) return;
+
+        _updateTimer.Tick += async (_, _) => await CheckForUpdatesAsync(manual: false);
+        _updateTimer.Start();
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            await Task.Delay(12000);
+            await CheckForUpdatesAsync(manual: false);
+        }, DispatcherPriority.Background);
     }
 
     private async Task CheckForUpdatesAsync(bool manual)
@@ -75,7 +90,7 @@ public partial class MainWindow
         var progress = new Progress<double>(p => UpdateStatus.Text = L.F("Скачиваю обновление… {0:0}%", p * 100));
         try
         {
-            ShowToast("", L.F("Скачиваю Atoll {0}…", _update.Version.ToString(3)), null);
+            ShowToast("", L.F("Скачиваю liuxinh {0}…", _update.Version.ToString(3)), null);
             var setup = await Updater.DownloadAsync(_update, progress);
             UpdateStatus.Text = L.T("Устанавливаю…");
             Updater.Install(setup);   // the installer closes the island and starts the new version
