@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/icon.png" width="96" alt="Atoll icon">
+<img src="Assets/logo.png" width="112" alt="liuxinh icon">
 
-<img src="docs/screenshots/en/compact-music.png" width="420" alt="Atoll in its compact state">
+<img src="docs/screenshots/en/compact-music.png" width="420" alt="liuxinh in its compact state">
 
-# Atoll
+# liuxinh
 
 ### The Dynamic Island–style island for Windows
 
@@ -14,17 +14,16 @@ notes, a calendar, notifications and a little character that lives in the pill �
 
 **English** · [Русский](README.ru.md)
 
-[![Download](https://img.shields.io/github/v/release/Luuxinhxinh/liuxinhxinh?label=Download&style=for-the-badge&color=30D158)](https://github.com/Luuxinhxinh/liuxinhxinh/releases/latest)
+[![Download](https://img.shields.io/badge/Download-liuxinh-30D158?style=for-the-badge&logo=github)](https://github.com/Luuxinhxinh/liuxinhxinh/releases)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0A84FF?style=for-the-badge&logo=windows)
 ![.NET 10](https://img.shields.io/badge/.NET-10-5E5CE6?style=for-the-badge&logo=dotnet)
 [![MIT License](https://img.shields.io/badge/license-MIT-8E8E93?style=for-the-badge)](LICENSE)
 
 </div>
 
-> 🌍 **7 languages:** English, Русский, Українська, Español, Deutsch, Português, 中文 — picked automatically from Windows,
+> 🌍 **8 languages:** Tiếng Việt, English, Русский, Українська, Español, Deutsch, Português, 中文 — picked automatically from Windows,
 > or in Settings → Behavior → Language.
 >
-> 🎬 **[Watch the 1.5-minute video tour](https://github.com/Luuxinhxinh/liuxinhxinh/releases/download/v1.2.0/dynamic-island-review-ru.mp4)** (Russian voice-over).
 
 ---
 
@@ -92,13 +91,13 @@ notes, a calendar, notifications and a little character that lives in the pill �
 
 ### Earlier, in 1.3
 
-- ✨ **New name and logo — Atoll.** An atoll is a ring-shaped island: the mark is that ring, with one warm "live" dot in its lagoon. Minimal, and sharp even at 16 px in the tray.
+- ✨ **New name and logo — liuxinh.** An liuxinh is a ring-shaped island: the mark is that ring, with one warm "live" dot in its lagoon. Minimal, and sharp even at 16 px in the tray.
 - 🔄 **Automatic updates**: a notice on the island when a new version is out, one click to update (Settings → Behavior → Updates).
-- 📦 **Installer and quick uninstall** (from 1.2.1): per-user setup with Start-menu entry and autostart, and *Settings → Behavior → Uninstall Atoll*.
+- 📦 **Installer and quick uninstall** (from 1.2.1): per-user setup with Start-menu entry and autostart, and *Settings → Behavior → Uninstall liuxinh*.
 
 ### Earlier, in 1.2
 
-- 🌍 **The interface speaks 7 languages**: English, Russian, Ukrainian, Spanish, German, Portuguese and Chinese. It follows your Windows language, and you can switch it in Settings → Behavior. Dates, units and quick reminders ("tomorrow 9:00", "in 20 min", "mañana 9:00", "明天 9:00") work in every language.
+- 🌍 **The interface speaks 8 languages**: English, Russian, Ukrainian, Spanish, German, Portuguese and Chinese. It follows your Windows language, and you can switch it in Settings → Behavior. Dates, units and quick reminders ("tomorrow 9:00", "in 20 min", "mañana 9:00", "明天 9:00") work in every language.
 - 🎨 **New icon**: a violet squircle with the island, its little eyes and a warm glow.
 - 🧰 Tools for making promo videos and screenshots straight from the app (`--snapshot`, `--brand`, `--promo`, `--review`, `--live-demo`).
 
@@ -174,8 +173,8 @@ drag the island anywhere or **flick it up** to hide it; it hides itself in games
 
 **Installer (recommended)**
 
-1. Open **[Releases](https://github.com/Luuxinhxinh/liuxinhxinh/releases/latest)** and download **`DynamicIsland-…-setup.exe`**.
-2. Run it. It installs just for you (no admin rights), adds Atoll to the Start menu and can start it with Windows.
+1. Open **[Releases](https://github.com/Luuxinhxinh/liuxinhxinh/releases)** and download **`DynamicIsland-…-setup.exe`**.
+2. Run it. It installs just for you (no admin rights), adds liuxinh to the Start menu and can start it with Windows.
 3. Windows may show a blue **"Windows protected your PC"** window because the app isn't signed with a paid certificate.
    Click **More info → Run anyway**. You only need to do this once.
 
@@ -193,7 +192,7 @@ drag the island anywhere or **flick it up** to hide it; it hides itself in games
 
 **Update:** run the new setup over the old one. Your settings are kept.
 
-**Uninstall (10 seconds):** **Settings → Behavior → Uninstall Atoll**, or Windows **Settings → Apps → Installed apps → Atoll → Uninstall**.
+**Uninstall (10 seconds):** **Settings → Behavior → Uninstall liuxinh**, or Windows **Settings → Apps → Installed apps → liuxinh → Uninstall**.
 It removes the app, its Start-menu entry, autostart and Claude Code hooks, and asks whether to delete your settings, notes and chat logins too.
 The same button works for the portable version: it cleans up and deletes its own folder.
 
@@ -287,7 +286,7 @@ and a chat that can't launch programs. Found a problem? Please report it as desc
 
 **Is it free?** Yes, completely: no subscription, no ads, MIT license.
 
-**Is it safe / virus-free?** Yes. All the code is open in this repository, so you can read it or build it yourself. Atoll installs without admin rights.
+**Is it safe / virus-free?** Yes. All the code is open in this repository, so you can read it or build it yourself. liuxinh installs without admin rights.
 
 **Is there a Linux or macOS version?** No, Windows 10 and 11 only: the app is built with WPF, a Windows technology.
 
@@ -295,7 +294,7 @@ and a chat that can't launch programs. Found a problem? Please report it as desc
 
 **Does it need the internet?** Only for the weather, song lyrics and their translation, AI chats, updates and the theme gallery. Everything else works offline.
 
-**How do I uninstall it?** *Settings → Behavior → Uninstall Atoll*, or *Windows Settings → Apps*.
+**How do I uninstall it?** *Settings → Behavior → Uninstall liuxinh*, or *Windows Settings → Apps*.
 
 **The blue "Windows protected your PC" window.** The app isn't signed with a paid certificate. Click *More info → Run anyway*.
 
