@@ -2,6 +2,12 @@
 
 <img src="Assets/logo.png" width="112" alt="liuxinh icon">
 
+<br>
+
+<img src="docs/screenshots/en/compact-music.png" width="420" alt="liuxinh compact island playing music">
+<br>
+<img src="docs/screenshots/en/compact-idle.png" width="420" alt="liuxinh compact island idle">
+
 # liuxinh
 
 ### The Dynamic Island–style island for Windows
@@ -150,8 +156,16 @@ The full list is in **[CHANGELOG.md](CHANGELOG.md)**. Highlights:
 drag the island anywhere or **flick it up** to hide it; it hides itself in games and fullscreen video; dark and light themes.
 
 <p align="center">
-  <img src="docs/screenshots/en/clipboard.png" width="49%" alt="Clipboard">
-  <img src="docs/screenshots/en/system.png" width="49%" alt="System">
+  <img src="docs/screenshots/en/clipboard.png" width="49%" alt="Clipboard History">
+  <img src="docs/screenshots/en/text-tools.png" width="49%" alt="Clipboard Text Tools">
+</p>
+<p align="center">
+  <img src="docs/screenshots/en/share.png" width="49%" alt="2-Way LAN Share">
+  <img src="docs/screenshots/en/tools-popup.png" width="49%" alt="Offline Quick Tools Hub">
+</p>
+<p align="center">
+  <img src="docs/screenshots/en/bookmarks.png" width="49%" alt="Bookmarks">
+  <img src="docs/screenshots/en/system.png" width="49%" alt="System & Mini Task Manager">
 </p>
 
 ---
@@ -205,6 +219,11 @@ In the screenshot editor: `Ctrl+Z` undo, `Ctrl+C` copy, `Ctrl+S` save, `Esc` clo
 
 ## Characters
 
+<p align="center">
+  <img src="docs/screenshots/en/settings-pets.png" width="49%" alt="Settings & Custom Pet Studio">
+  <img src="docs/screenshots/en/friends.png" width="49%" alt="LAN Friends & Pet Reactions">
+</p>
+
 <p align="center"><img src="docs/screenshots/characters.png" width="80%" alt="Built-in characters"></p>
 
 Pick one in **Settings → Pets** (37 built-in characters or import your own PNG in **Custom Pet Studio**). It lives in the pill, detached orb, or open menu, and it:
@@ -225,6 +244,8 @@ Pick one in **Settings → Pets** (37 built-in characters or import your own PNG
 ---
 
 ## AI Agents & Claude Code on the island
+
+<p align="center"><img src="docs/screenshots/en/agent.png" width="60%" alt="Agent Tab & Antigravity Live"></p>
 
 - **Antigravity Live:** Mirrors your active Antigravity session in real time inside the **Agent** tab.
 - **Claude Code / Gemini CLI / Codex CLI:** Connect your local CLI tools and handle permission prompts (**Allow / Deny / In terminal**) right on the island.
