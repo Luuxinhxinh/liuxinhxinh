@@ -552,8 +552,7 @@ public partial class MainWindow
         bool morphing = _rendering && (!_w.IsSettled || !_h.IsSettled);
         bool orb = OrbGeometryActive;
 
-        // During active size morph, skip expensive CombinedGeometry(Exclude) shadow mask and redundant 6x child clips;
-        // IslandContent.Clip already clips all inner layers in a single pass when !OrbGeometryActive.
+        // During active size morph, skip expensive CombinedGeometry(Exclude) shadow mask.
         if (morphing)
         {
             if (ShadowHost.Clip != null) ShadowHost.Clip = null;
@@ -571,13 +570,12 @@ public partial class MainWindow
             ShadowHost.Clip = outside;
         }
 
-        Geometry? childClip = orb ? g : null;
-        if (!ReferenceEquals(FrostHost.Clip, childClip)) FrostHost.Clip = childClip;
-        if (!ReferenceEquals(PhotoHost.Clip, childClip)) PhotoHost.Clip = childClip;
-        if (!ReferenceEquals(Season.Clip, childClip)) Season.Clip = childClip;
-        if (!ReferenceEquals(AuraHost.Clip, childClip)) AuraHost.Clip = childClip;
-        if (!ReferenceEquals(IslandFx.Clip, childClip)) IslandFx.Clip = childClip;
-        if (!ReferenceEquals(AuraLine.Clip, childClip)) AuraLine.Clip = childClip;
+        if (!ReferenceEquals(FrostHost.Clip, g)) FrostHost.Clip = g;
+        if (!ReferenceEquals(PhotoHost.Clip, g)) PhotoHost.Clip = g;
+        if (!ReferenceEquals(Season.Clip, g)) Season.Clip = g;
+        if (!ReferenceEquals(AuraHost.Clip, g)) AuraHost.Clip = g;
+        if (!ReferenceEquals(IslandFx.Clip, g)) IslandFx.Clip = g;
+        if (!ReferenceEquals(AuraLine.Clip, g)) AuraLine.Clip = g;
 
         Season.Outline = g;
         if (!morphing && Season.Kind == "liquid" && Season.IsVisible) Season.InvalidateVisual();   // its rim light is drawn along this outline
