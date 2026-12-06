@@ -203,12 +203,18 @@ public partial class MainWindow
         UpdateLive();
     }
 
+    private string? _dotsSignature;
+
     /// <summary>Small dots under the pill's content: how many activities there are and which one is shown.</summary>
     private void UpdateLiveDots(string? current)
     {
+        var wantVis = _liveIds.Count > 1 && _mode == Mode.Compact ? Visibility.Visible : Visibility.Collapsed;
+        if (LiveDots.Visibility != wantVis) LiveDots.Visibility = wantVis;
+        if (_liveIds.Count < 2 || _mode != Mode.Compact) return;
+        string sig = current + "|" + string.Join(",", _liveIds);
+        if (sig == _dotsSignature) return;
+        _dotsSignature = sig;
         LiveDots.Children.Clear();
-        LiveDots.Visibility = _liveIds.Count > 1 && _mode == Mode.Compact ? Visibility.Visible : Visibility.Collapsed;
-        if (_liveIds.Count < 2) return;
         foreach (var id in _liveIds)
         {
             var dot = new System.Windows.Shapes.Ellipse { Width = id == current ? 5 : 3.5, Height = id == current ? 5 : 3.5, Margin = new Thickness(1.5, 0, 1.5, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -236,6 +242,7 @@ public partial class MainWindow
 
     // ================================================================ every second
 
+    private bool _privacyBusy;
     private async Task SlowTick()
     {
         CheckAlarms();
@@ -263,8 +270,16 @@ public partial class MainWindow
         if (_slowCount % 4 == 1) Measure("volume device", WatchVolumeDevice);
         WatchMonitor();
         if (_slowCount % 2 == 1) WatchMessengerTitles();
-        if (_slowCount % 2 == 0 || _demoMedia != null)
-            _privacy = _demoMedia != null ? new([], []) : PrivacyMonitor.Read(); // demo shows nothing real
+        if (_demoMedia != null) _privacy = new([], []);
+        else if (_slowCount % 2 == 0 && !_privacyBusy)
+        {
+            _privacyBusy = true;
+            _ = Task.Run(PrivacyMonitor.Read).ContinueWith(t =>
+            {
+                _privacyBusy = false;
+                if (!t.IsFaulted) _privacy = t.Result;
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
 
         // forgotten paused media disappears after a while
         if (_lastMedia != null && PausedTooLong) UpdateMediaUi();

@@ -152,7 +152,10 @@ public sealed partial class CharacterView : FrameworkElement
         _sinceDraw += dt;
         bool lively = _emoteLeft > 0 || _happy > 0 || !_jump.IsSettled || _blink > 0 || Mood == CharacterMood.Music
                       || Math.Abs(_lookX - _drawnLookX) > 0.015 || Math.Abs(_lookY - _drawnLookY) > 0.015 || _beat > 0.02;
-        double interval = (lively || Mood != CharacterMood.Sleep) ? 0 : 1 / 24.0;
+        bool sw = RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
+        double interval = lively
+            ? (sw ? 1 / 30.0 : 0)
+            : (Mood == CharacterMood.Sleep ? 1 / 15.0 : 1 / 20.0);
         if (_sinceDraw + 1e-6 < interval) return;
         _sinceDraw = 0;
         _drawnLookX = _lookX;

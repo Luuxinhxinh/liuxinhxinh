@@ -211,6 +211,8 @@ public partial class MainWindow
         double half = Math.Min(40, Math.Max(6, (w - 2 * r) / 2));
         double bx = Math.Clamp(bumpX, r + half, Math.Max(r + half, w - r - half));
         bool hasBump = bump > 0.2 && w - 2 * r > 14;
+        if (!docked && !hasBump)
+            return new RectangleGeometry(new Rect(0, 0, w, h), r, r);
 
         var g = new StreamGeometry();
         using (var c = g.Open())
@@ -621,10 +623,19 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- iOS-like transitions
 
+    private static bool SoftwareRendered => RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
+
     /// <summary>Appear: spring scale-up from <paramref name="fromScale"/>, optional slide, un-blur, fade in.</summary>
     private void Reveal(FrameworkElement el, double fromScale = 0.94, double slideX = 0, int delayMs = 0)
     {
         el.Visibility = Visibility.Visible;
+        if (SoftwareRendered || Services.Motion.Reduced)
+        {
+            el.BeginAnimation(OpacityProperty, null);
+            el.Opacity = 1;
+            el.RenderTransform = Transform.Identity;
+            return;
+        }
         var begin = TimeSpan.FromMilliseconds(delayMs);
 
         // Crisp 1:1 scale slide + fade (no per-frame font/vector scale re-rasterization = locked 60fps)
@@ -664,7 +675,13 @@ public partial class MainWindow
     private void MorphOut(FrameworkElement el, Action done)
     {
         el.Effect = null;
-        if (Services.Motion.Reduced) { el.BeginAnimation(OpacityProperty, null); el.Opacity = 0; done(); return; }
+        if (SoftwareRendered || Services.Motion.Reduced)
+        {
+            el.BeginAnimation(OpacityProperty, null);
+            el.Opacity = 0;
+            done();
+            return;
+        }
         var st = MorphScale(el);
         var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(120)) { EasingFunction = CssEase };
         fade.Completed += (_, _) => done();
@@ -682,7 +699,16 @@ public partial class MainWindow
     {
         el.Effect = null;
         el.Visibility = Visibility.Visible;
-        if (Services.Motion.Reduced) { el.BeginAnimation(OpacityProperty, null); el.Opacity = 1; return; }
+        if (SoftwareRendered || Services.Motion.Reduced)
+        {
+            el.BeginAnimation(OpacityProperty, null);
+            el.Opacity = 1;
+            var s = MorphScale(el);
+            s.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            s.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            s.ScaleX = s.ScaleY = 1;
+            return;
+        }
         var st = MorphScale(el);
         var begin = TimeSpan.FromMilliseconds(40);
         el.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(210)) { BeginTime = begin, EasingFunction = CssEase });

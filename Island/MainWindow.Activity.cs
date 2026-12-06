@@ -83,39 +83,56 @@ public partial class MainWindow
     /// Every two seconds, only while Windows gives no notifications to read: messengers write the number of
     /// unread messages into their window title. When it grows, a message came. Only that number is used.
     /// </summary>
+    [DllImport("user32.dll")] private static extern bool IsHungAppWindow(IntPtr hWnd);
+
+    private volatile bool _titleBusy;
+
     private void WatchMessengerTitles()
     {
-        if (!FlashFallback || _demoMedia != null) return;
-        if (++_titlePolls % 150 == 0) _titleNames.Clear();   // process ids get reused
-        var fg = Native.GetForegroundWindow();
-        var seen = new List<(IntPtr Window, string App, int Count)>();
-        EnumWindows((h, _) =>
+        if (!FlashFallback || _demoMedia != null || _titleBusy) return;
+        _titleBusy = true;
+        var testProc = _titleTestProcess;
+        _ = Task.Run(() =>
         {
-            Native.GetWindowThreadProcessId(h, out uint pid);
-            if (!_titleNames.TryGetValue(pid, out var name))
+            var seen = new List<(IntPtr Window, string App, int Count)>();
+            try
             {
-                try { using var p = Process.GetProcessById((int)pid); name = p.ProcessName; } catch { name = ""; }
-                bool messenger = MessengerProcesses.Any(m => name.Contains(m, StringComparison.OrdinalIgnoreCase)) || name.Equals(_titleTestProcess, StringComparison.OrdinalIgnoreCase);
-                _titleNames[pid] = name = messenger ? name : "";
+                if (++_titlePolls % 150 == 0) _titleNames.Clear();   // process ids get reused
+                var buf = new System.Text.StringBuilder(300);
+                EnumWindows((h, _) =>
+                {
+                    Native.GetWindowThreadProcessId(h, out uint pid);
+                    if (!_titleNames.TryGetValue(pid, out var name))
+                    {
+                        try { using var p = Process.GetProcessById((int)pid); name = p.ProcessName; } catch { name = ""; }
+                        bool messenger = MessengerProcesses.Any(m => name.Contains(m, StringComparison.OrdinalIgnoreCase)) || name.Equals(testProc, StringComparison.OrdinalIgnoreCase);
+                        _titleNames[pid] = name = messenger ? name : "";
+                    }
+                    if (name.Length == 0 || IsHungAppWindow(h)) return true;
+                    buf.Clear();
+                    Native.GetWindowText(h, buf, buf.Capacity);
+                    if (buf.Length == 0) return true;
+                    seen.Add((h, name, UnreadInTitle(buf.ToString())));
+                    return true;
+                }, IntPtr.Zero);
             }
-            if (name.Length == 0) return true;
-            _titleBuf.Clear();
-            Native.GetWindowText(h, _titleBuf, _titleBuf.Capacity);
-            if (_titleBuf.Length == 0) return true;
-            seen.Add((h, name, UnreadInTitle(_titleBuf.ToString())));
-            return true;
-        }, IntPtr.Zero);
-
-        foreach (var (window, app, count) in seen)
+            catch { }
+            return seen;
+        }).ContinueWith(t =>
         {
-            bool known = _titleUnread.TryGetValue(window, out int was);
-            _titleUnread[window] = count;
-            // only "there was nothing unread, now there is": a counter that is never empty (hundreds of muted
-            // channels) ticks all day and must not turn into a notice every minute
-            if (known && was == 0 && count > 0 && window != fg) NewMessageNotice(app, window);
-        }
-        if (_titleUnread.Count > 64)
-            foreach (var gone in _titleUnread.Keys.Where(k => seen.All(s => s.Window != k)).ToList()) _titleUnread.Remove(gone);
+            _titleBusy = false;
+            if (t.IsFaulted || !FlashFallback || _demoMedia != null) return;
+            var fg = Native.GetForegroundWindow();
+            var seen = t.Result;
+            foreach (var (window, app, count) in seen)
+            {
+                bool known = _titleUnread.TryGetValue(window, out int was);
+                _titleUnread[window] = count;
+                if (known && was == 0 && count > 0 && window != fg) NewMessageNotice(app, window);
+            }
+            if (_titleUnread.Count > 64)
+                foreach (var gone in _titleUnread.Keys.Where(k => seen.All(s => s.Window != k)).ToList()) _titleUnread.Remove(gone);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private void NewMessageNotice(string name, IntPtr window)

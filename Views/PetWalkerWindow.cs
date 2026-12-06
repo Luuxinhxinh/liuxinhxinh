@@ -12,6 +12,9 @@ namespace DynamicIsland.Views;
 /// </summary>
 public sealed class PetWalkerWindow : Window
 {
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new NoSubtreeWindowAutomationPeer(this);
+
     public CharacterView Pet { get; }
     private readonly RotateTransform _tilt = new(0);
     private readonly TranslateTransform _hop = new(0, 0);

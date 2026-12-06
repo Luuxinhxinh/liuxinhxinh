@@ -32,6 +32,8 @@ public partial class MainWindow
         SeasonTick();
     }
 
+    private readonly BitmapCache _seasonCache = new() { EnableClearType = false, SnapsToDevicePixels = false };
+
     private void SeasonTick()
     {
         if (Season.Kind.Length == 0) { _seasonTimer.Stop(); return; }
@@ -40,11 +42,17 @@ public partial class MainWindow
         _seasonLast = now;
         bool folded = _mode is Mode.Compact or Mode.Toast or Mode.Claude;
         Season.Compact = folded;
-        // nobody sees it or a transition/drag is currently running — don't steal CPU frames
-        if (_hidden || _fullscreenHidden || _gameMode || !IsVisible || _rendering || _dragging) return;
+        // nobody sees it or a transition/drag/dock-hover is currently running — cache static bitmap and don't steal CPU frames
+        if (_hidden || _fullscreenHidden || _gameMode || !IsVisible || _rendering || _dragging || _tabDockAnimating || _musicDockAnimating)
+        {
+            if ((_tabDockAnimating || _musicDockAnimating) && Season.Kind != "liquid" && Season.CacheMode == null)
+                Season.CacheMode = _seasonCache;
+            return;
+        }
+        if (Season.CacheMode != null) Season.CacheMode = null;
         // the folded pill is tiny: half the frame rate is plenty there
         // liquid glass doesn't move by itself (the glass work is on the backdrop): a few checks a second do
-        _seasonTimer.Interval = TimeSpan.FromMilliseconds(Season.Kind == "liquid" ? 250 : folded ? 100 : 66);
+        _seasonTimer.Interval = TimeSpan.FromMilliseconds(Season.Kind == "liquid" ? 250 : folded ? 100 : 75);
         Season.Step(dt);
     }
 

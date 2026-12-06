@@ -216,6 +216,8 @@ public partial class MainWindow
     }
 
     private BitmapSource? _rawPhotoSource;
+    private bool _photoPrebaked;
+    private ImageBrush? _photoBrush;
 
     /// <summary>Shows (or hides) the photo inside the island, under a tint that keeps the text readable.</summary>
     private void ApplyPhoto()
@@ -272,86 +274,113 @@ public partial class MainWindow
     {
         BitmapSource? shown = _rawPhotoSource;
         int blurRadius = Math.Clamp(_settings.PhotoBlur, 0, 24);
-        if (shown != null && blurRadius > 0)
-            shown = BlurBitmapClamped(shown, blurRadius);
+        double dim = Math.Clamp(_settings.PhotoDim, 10, 85) / 100.0;
+        if (shown != null)
+        {
+            shown = ProcessPhotoForDisplay(shown, blurRadius, dim);
+            _photoPrebaked = true;
+            var ib = new ImageBrush(shown) { Stretch = Stretch.Fill };
+            RenderOptions.SetBitmapScalingMode(ib, BitmapScalingMode.LowQuality);
+            ib.Freeze();
+            _photoBrush = ib;
+        }
+        else
+        {
+            _photoPrebaked = false;
+            _photoBrush = null;
+        }
 
         PhotoImage.Source = shown;
         PhotoBackdrop.Source = shown;
-        PhotoHost.Visibility = shown != null ? Visibility.Visible : Visibility.Collapsed;
+        bool useBrushOnly = shown != null && (_settings.PhotoFit ?? "fill") == "fill";
+        PhotoHost.Visibility = shown != null && !useBrushOnly ? Visibility.Visible : Visibility.Collapsed;
         LayoutPhoto(Math.Max(1, Island.ActualWidth), Math.Max(1, Island.ActualHeight), force: true);
     }
 
     /// <summary>
-    /// Fast two-pass separable box blur with clamped edges on a downsampled copy (zero live BlurEffect overhead).
+    /// Fast two-pass separable box blur + pre-baked PhotoDim tint into Pbgra32 (opaque 1:1 software compositing).
     /// </summary>
-    private static BitmapSource BlurBitmapClamped(BitmapSource src, int radiusPx)
+    private static BitmapSource ProcessPhotoForDisplay(BitmapSource src, int radiusPx, double dim)
     {
-        double scale = Math.Min(1.0, 420.0 / Math.Max(1, src.PixelWidth));
+        double targetW = radiusPx > 0 ? 480.0 : 760.0;
+        double scale = Math.Min(1.0, targetW / Math.Max(1, src.PixelWidth));
         BitmapSource work = scale < 0.98
             ? new TransformedBitmap(src, new ScaleTransform(scale, scale))
             : src;
-        if (work.Format != PixelFormats.Bgra32 && work.Format != PixelFormats.Pbgra32)
-            work = new FormatConvertedBitmap(work, PixelFormats.Bgra32, null, 0);
+        if (work.Format != PixelFormats.Pbgra32)
+            work = new FormatConvertedBitmap(work, PixelFormats.Pbgra32, null, 0);
 
         int w = work.PixelWidth, h = work.PixelHeight;
         int stride = w * 4;
         var pixels = new byte[h * stride];
-        var temp = new byte[h * stride];
         work.CopyPixels(pixels, stride, 0);
 
-        int r = Math.Clamp((int)Math.Round(radiusPx * scale), 1, 20);
-        void BoxPass()
+        if (radiusPx > 0)
         {
-            // Horizontal
-            for (int y = 0; y < h; y++)
-            {
-                int rowOff = y * stride;
-                for (int x = 0; x < w; x++)
-                {
-                    int sr = 0, sg = 0, sb = 0, cnt = 0;
-                    int x0 = Math.Max(0, x - r), x1 = Math.Min(w - 1, x + r);
-                    for (int kx = x0; kx <= x1; kx++)
-                    {
-                        int p = rowOff + kx * 4;
-                        sb += pixels[p]; sg += pixels[p + 1]; sr += pixels[p + 2];
-                        cnt++;
-                    }
-                    int dst = rowOff + x * 4;
-                    temp[dst] = (byte)(sb / cnt);
-                    temp[dst + 1] = (byte)(sg / cnt);
-                    temp[dst + 2] = (byte)(sr / cnt);
-                    temp[dst + 3] = 255;
-                }
-            }
-            // Vertical
-            for (int x = 0; x < w; x++)
+            var temp = new byte[h * stride];
+            int r = Math.Clamp((int)Math.Round(radiusPx * scale), 1, 20);
+            void BoxPass()
             {
                 for (int y = 0; y < h; y++)
                 {
-                    int sr = 0, sg = 0, sb = 0, cnt = 0;
-                    int y0 = Math.Max(0, y - r), y1 = Math.Min(h - 1, y + r);
-                    for (int ky = y0; ky <= y1; ky++)
+                    int rowOff = y * stride;
+                    for (int x = 0; x < w; x++)
                     {
-                        int p = ky * stride + x * 4;
-                        sb += temp[p]; sg += temp[p + 1]; sr += temp[p + 2];
-                        cnt++;
+                        int sr = 0, sg = 0, sb = 0, cnt = 0;
+                        int x0 = Math.Max(0, x - r), x1 = Math.Min(w - 1, x + r);
+                        for (int kx = x0; kx <= x1; kx++)
+                        {
+                            int p = rowOff + kx * 4;
+                            sb += pixels[p]; sg += pixels[p + 1]; sr += pixels[p + 2];
+                            cnt++;
+                        }
+                        int dst = rowOff + x * 4;
+                        temp[dst] = (byte)(sb / cnt);
+                        temp[dst + 1] = (byte)(sg / cnt);
+                        temp[dst + 2] = (byte)(sr / cnt);
+                        temp[dst + 3] = 255;
                     }
-                    int dst = y * stride + x * 4;
-                    pixels[dst] = (byte)(sb / cnt);
-                    pixels[dst + 1] = (byte)(sg / cnt);
-                    pixels[dst + 2] = (byte)(sr / cnt);
-                    pixels[dst + 3] = 255;
+                }
+                for (int x = 0; x < w; x++)
+                {
+                    for (int y = 0; y < h; y++)
+                    {
+                        int sr = 0, sg = 0, sb = 0, cnt = 0;
+                        int y0 = Math.Max(0, y - r), y1 = Math.Min(h - 1, y + r);
+                        for (int ky = y0; ky <= y1; ky++)
+                        {
+                            int p = ky * stride + x * 4;
+                            sb += temp[p]; sg += temp[p + 1]; sr += temp[p + 2];
+                            cnt++;
+                        }
+                        int dst = y * stride + x * 4;
+                        pixels[dst] = (byte)(sb / cnt);
+                        pixels[dst + 1] = (byte)(sg / cnt);
+                        pixels[dst + 2] = (byte)(sr / cnt);
+                        pixels[dst + 3] = 255;
+                    }
                 }
             }
+            BoxPass();
+            if (radiusPx >= 8) BoxPass();
         }
-        BoxPass();
-        if (radiusPx >= 8) BoxPass();
 
-        var wb = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgra32, null);
+        // Pre-bake the dark tint (#06080E at PhotoDim) so IslandShape doesn't alpha-blend the whole window every frame
+        double keep = 1.0 - Math.Clamp(dim, 0.0, 0.90);
+        double addB = 0x0E * dim, addG = 0x08 * dim, addR = 0x06 * dim;
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i]     = (byte)Math.Min(255, pixels[i] * keep + addB);
+            pixels[i + 1] = (byte)Math.Min(255, pixels[i + 1] * keep + addG);
+            pixels[i + 2] = (byte)Math.Min(255, pixels[i + 2] * keep + addR);
+            pixels[i + 3] = 255;
+        }
+
+        var wb = new WriteableBitmap(w, h, 96, 96, PixelFormats.Pbgra32, null);
         wb.WritePixels(new Int32Rect(0, 0, w, h), pixels, stride, 0);
         wb.Freeze();
         return wb;
     }
 
-    private bool HasPhoto => PhotoHost.Visibility == Visibility.Visible;
+    private bool HasPhoto => _photoBrush != null || PhotoHost.Visibility == Visibility.Visible;
 }

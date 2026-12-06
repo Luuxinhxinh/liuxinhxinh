@@ -265,6 +265,9 @@ public sealed class WidgetCard
 /// </summary>
 public sealed class DesktopWidgetWindow : Window
 {
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new NoSubtreeWindowAutomationPeer(this);
+
     public string Id { get; }
     public WidgetCard Card { get; }
     /// <summary>The content of the card, swapped between the small and the expanded view.</summary>

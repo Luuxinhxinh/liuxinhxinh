@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace DynamicIsland.Services;
 
@@ -20,13 +21,22 @@ public static class LegacyPlayers
 
     private static readonly string[] YandexNames = ["Яндекс Музыка", "Yandex Music", "YandexMusic", "Y.Music"];
 
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool IsHungAppWindow(IntPtr hWnd);
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    private static readonly Dictionary<uint, bool> YandexPids = [];
+    private static int _pollTick;
+
     private static IntPtr Winamp => Native.FindWindow("Winamp v1.x", null);
     private static IntPtr AimpRemote => Native.FindWindow("AIMP2_RemoteInfo", "AIMP2_RemoteInfo");
+    private static IntPtr AimpMain => Native.FindWindow("TAIMPMainForm", null);
 
     public static Track? Detect()
     {
         var wa = Winamp;
-        if (wa != IntPtr.Zero)
+        if (wa != IntPtr.Zero && !IsHungAppWindow(wa))
         {
             var title = Native.WindowText(wa);
             var state = (int)Native.SendMessage(wa, Native.WM_USER, 0, IPC_ISPLAYING);
@@ -39,44 +49,59 @@ public static class LegacyPlayers
             }
         }
 
-        // Yandex Music for Windows doesn't always report to Windows media controls: read its window title
-        foreach (var name in YandexNames)
+        // Fast AIMP check via class name (0.002 ms when AIMP is not running; zero Process.GetProcesses calls)
+        var aimpWnd = AimpMain;
+        if (aimpWnd != IntPtr.Zero && !IsHungAppWindow(aimpWnd))
         {
-            foreach (var title in WindowTitles(name))
+            var aimp = Native.WindowText(aimpWnd).Trim();
+            if (aimp.Length > 0 && !aimp.StartsWith("AIMP", StringComparison.OrdinalIgnoreCase))
             {
-                if (title.Length == 0 || YandexNames.Any(n => title.Equals(n, StringComparison.OrdinalIgnoreCase)) ||
-                    title.StartsWith("Яндекс Музыка", StringComparison.OrdinalIgnoreCase) || title.StartsWith("Yandex Music", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var t = title;
-                int cut = t.IndexOf(". Слушать", StringComparison.Ordinal);
-                if (cut > 0) t = t[..cut];
-                // "Track — Artist"
-                var i = t.IndexOf(" — ", StringComparison.Ordinal);
-                if (i < 0) i = t.IndexOf(" - ", StringComparison.Ordinal);
-                return i > 0
-                    ? new Track("Яндекс Музыка", t[(i + 3)..].Trim(), t[..i].Trim(), true)
-                    : new Track("Яндекс Музыка", "", t, true);
+                var (artist, song) = Split(aimp);
+                return new Track("AIMP", artist, song, true);
             }
         }
 
-        var aimp = WindowTitles("AIMP").FirstOrDefault();
-        if (aimp != null && aimp.Length > 0 && !aimp.StartsWith("AIMP", StringComparison.OrdinalIgnoreCase))
+        // Lightweight EnumWindows with PID cache for Yandex Music (avoids NtQuerySystemInformation stalls)
+        foreach (var title in YandexWindowTitles())
         {
-            var (artist, song) = Split(aimp);
-            return new Track("AIMP", artist, song, true);
+            if (title.Length == 0 || YandexNames.Any(n => title.Equals(n, StringComparison.OrdinalIgnoreCase)) ||
+                title.StartsWith("Яндекс Музыка", StringComparison.OrdinalIgnoreCase) || title.StartsWith("Yandex Music", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var t = title;
+            int cut = t.IndexOf(". Слушать", StringComparison.Ordinal);
+            if (cut > 0) t = t[..cut];
+            var i = t.IndexOf(" — ", StringComparison.Ordinal);
+            if (i < 0) i = t.IndexOf(" - ", StringComparison.Ordinal);
+            return i > 0
+                ? new Track("Яндекс Музыка", t[(i + 3)..].Trim(), t[..i].Trim(), true)
+                : new Track("Яндекс Музыка", "", t, true);
         }
         return null;
     }
 
-    /// <summary>The window titles of a program's processes (asked every second: the process objects are freed at once).</summary>
-    private static List<string> WindowTitles(string name)
+    private static List<string> YandexWindowTitles()
     {
-        var all = Process.GetProcessesByName(name);
         var titles = new List<string>();
-        foreach (var p in all)
+        lock (YandexPids)
         {
-            try { titles.Add(p.MainWindowTitle.Trim()); } catch (InvalidOperationException) { /* exited meanwhile */ }
-            finally { p.Dispose(); }
+            if (++_pollTick % 120 == 0) YandexPids.Clear();
+            EnumWindows((h, _) =>
+            {
+                if (!IsWindowVisible(h)) return true;
+                Native.GetWindowThreadProcessId(h, out uint pid);
+                if (pid == 0) return true;
+                if (!YandexPids.TryGetValue(pid, out bool isYandex))
+                {
+                    string pname = "";
+                    try { using var p = Process.GetProcessById((int)pid); pname = p.ProcessName; } catch { }
+                    isYandex = pname.Length > 0 && YandexNames.Any(y => pname.Equals(y, StringComparison.OrdinalIgnoreCase));
+                    YandexPids[pid] = isYandex;
+                }
+                if (!isYandex || IsHungAppWindow(h)) return true;
+                var t = Native.WindowText(h).Trim();
+                if (t.Length > 0) titles.Add(t);
+                return true;
+            }, IntPtr.Zero);
         }
         return titles;
     }

@@ -12,6 +12,9 @@ namespace DynamicIsland.Views;
 public partial class CustomPetStudioWindow : Window
 {
     private readonly CustomPetModel? _editingOriginal;
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new NoSubtreeWindowAutomationPeer(this);
+
     private readonly CustomPetModel _draft;
     private BitmapSource? _sourceBitmap;
     private BitmapSource? _processedBitmap;

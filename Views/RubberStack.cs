@@ -38,6 +38,9 @@ public sealed class RubberStack : StackPanel
     private readonly SolidColorBrush _fill = new();
     private readonly LinearGradientBrush _rim = new() { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
     private readonly ScaleTransform _scale = new();
+    private readonly TranslateTransform _dockTranslate = new(0, 0);
+    private readonly ScaleTransform _dockScaleXf = new(1, 1);
+    private Pen? _rimPen;
     private double _dockScale = 1, _dockX, _dockY;
 
     /// <summary>Syncs the pill with the chosen tab's macOS Dock magnification transform.</summary>
@@ -111,8 +114,10 @@ public sealed class RubberStack : StackPanel
         // the pill fades and scales with the chosen button (the island's tabs melt into dots and back)
         BindingOperations.SetBinding(_fill, Brush.OpacityProperty, new Binding(nameof(Opacity)) { Source = t });
         BindingOperations.SetBinding(_rim, Brush.OpacityProperty, new Binding(nameof(Opacity)) { Source = t });
-        BindingOperations.SetBinding(_scale, ScaleTransform.ScaleXProperty, new Binding("RenderTransform.ScaleX") { Source = t, FallbackValue = 1.0 });
-        BindingOperations.SetBinding(_scale, ScaleTransform.ScaleYProperty, new Binding("RenderTransform.ScaleY") { Source = t, FallbackValue = 1.0 });
+        string scalePath = t.RenderTransform is TransformGroup ? "RenderTransform.Children[0].ScaleX" : "RenderTransform.ScaleX";
+        string scalePathY = t.RenderTransform is TransformGroup ? "RenderTransform.Children[0].ScaleY" : "RenderTransform.ScaleY";
+        BindingOperations.SetBinding(_scale, ScaleTransform.ScaleXProperty, new Binding(scalePath) { Source = t, FallbackValue = 1.0 });
+        BindingOperations.SetBinding(_scale, ScaleTransform.ScaleYProperty, new Binding(scalePathY) { Source = t, FallbackValue = 1.0 });
         if (_pops.TryGetValue(t, out var pop) && !Motion.Reduced) pop.Spring.V -= 3.2;
         Retarget(snap: !_placed || !IsVisible);
     }
@@ -131,11 +136,21 @@ public sealed class RubberStack : StackPanel
     private double Center(Rect r) => Horizontal ? r.X + r.Width / 2 : r.Y + r.Height / 2;
     private double Length(Rect r) => Horizontal ? r.Width : r.Height;
 
+    private bool _retargetQueued;
+
     protected override Size ArrangeOverride(Size arrangeSize)
     {
         var size = base.ArrangeOverride(arrangeSize);
         // the chosen tab shows its name and grows: the pill follows its new size
-        Dispatcher.BeginInvoke(() => { if (!_dragging) Retarget(snap: !_placed); }, System.Windows.Threading.DispatcherPriority.Background);
+        if (IsVisible && _chosen != null && !_retargetQueued)
+        {
+            _retargetQueued = true;
+            Dispatcher.BeginInvoke(() =>
+            {
+                _retargetQueued = false;
+                if (!_dragging) Retarget(snap: !_placed);
+            }, System.Windows.Threading.DispatcherPriority.Background);
+        }
         return size;
     }
 
@@ -143,19 +158,21 @@ public sealed class RubberStack : StackPanel
     {
         if (_chosen == null || !_chosen.IsVisible)
         {
+            bool wasPlaced = _placed || !_target.IsEmpty;
             _placed = false;
             _target = Rect.Empty;
             Stop();
-            InvalidateVisual();
+            if (wasPlaced) InvalidateVisual();
             return;
         }
         var r = BoundsOf(_chosen);
         if (r.IsEmpty)
         {
+            bool wasPlaced = _placed || !_target.IsEmpty;
             _placed = false;
             _target = Rect.Empty;
             Stop();
-            InvalidateVisual();
+            if (wasPlaced) InvalidateVisual();
             return;
         }
         double from = Horizontal ? r.X : r.Y, to = from + Length(r);
@@ -163,9 +180,10 @@ public sealed class RubberStack : StackPanel
         _target = r;
         if (snap || !_placed)
         {
+            bool same = _placed && !changed && Math.Abs(_a.X - from) < 0.1 && Math.Abs(_b.X - to) < 0.1;
             _a.X = _a.T = from; _b.X = _b.T = to; _a.V = _b.V = 0;
             _placed = true;
-            InvalidateVisual();
+            if (!same) InvalidateVisual();
             return;
         }
         if (!changed) return;
@@ -300,10 +318,14 @@ public sealed class RubberStack : StackPanel
         double radius = Math.Min(PillRadius, thick / 2);
         _fill.Color = (TryFindResource("ChipBg") as SolidColorBrush)?.Color ?? Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF);
         _scale.CenterX = _target.X + _target.Width / 2; _scale.CenterY = _target.Y + _target.Height / 2;
-        dc.PushTransform(new TranslateTransform(_dockX, _dockY));
-        dc.PushTransform(new ScaleTransform(_dockScale, _dockScale, _scale.CenterX, _scale.CenterY));
+        _dockTranslate.X = _dockX; _dockTranslate.Y = _dockY;
+        _dockScaleXf.ScaleX = _dockScale; _dockScaleXf.ScaleY = _dockScale;
+        _dockScaleXf.CenterX = _scale.CenterX; _dockScaleXf.CenterY = _scale.CenterY;
+        if (Rim && _rimPen == null) _rimPen = new Pen(_rim, 1);
+        dc.PushTransform(_dockTranslate);
+        dc.PushTransform(_dockScaleXf);
         dc.PushTransform(_scale);
-        dc.DrawRoundedRectangle(_fill, Rim ? new Pen(_rim, 1) : null, rect, radius, radius);
+        dc.DrawRoundedRectangle(_fill, Rim ? _rimPen : null, rect, radius, radius);
         dc.Pop();
         dc.Pop();
         dc.Pop();

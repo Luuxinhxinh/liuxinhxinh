@@ -11,25 +11,49 @@ public sealed class AudioService
 {
     private readonly MMDeviceEnumerator _enumerator = new();
     private MMDevice? _device;
-    private DateTime _deviceAt;
+    private string _deviceId = "";
+    private long _deviceAt;
+    private volatile bool _probingDevice;
+    private volatile bool _deviceStale;
+
+    private void RefreshDeviceSync()
+    {
+        _deviceAt = Environment.TickCount64;
+        try
+        {
+            var d = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            if (_device != null && d.ID == _deviceId) d.Dispose();
+            else { Forget(); _device = d; _deviceId = d.ID; }
+        }
+        catch { Forget(); }
+    }
 
     private MMDevice? Device
     {
         get
         {
-            // default device can change (headphones plugged in) - refresh every few seconds. Each ask is a new COM
-            // object with its own session manager, which registers a callback with Windows and is never freed unless
-            // disposed: one a second piled up (3,265 after an hour, the memory growing past 1 GB in 2.0.0)
-            if (_device == null || (DateTime.Now - _deviceAt).TotalSeconds > 5)
+            long now = Environment.TickCount64;
+            if (_device == null || _deviceStale)
             {
-                _deviceAt = DateTime.Now;
-                try
+                _deviceStale = false;
+                RefreshDeviceSync();
+            }
+            else if (now - _deviceAt > 8000 && !_probingDevice)
+            {
+                _deviceAt = now;
+                _probingDevice = true;
+                string curId = _deviceId;
+                _ = Task.Run(() =>
                 {
-                    var d = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-                    if (_device != null && d.ID == _device.ID) d.Dispose();
-                    else { Forget(); _device = d; }
-                }
-                catch { Forget(); }
+                    try
+                    {
+                        using var bgEnum = new MMDeviceEnumerator();
+                        using var d = bgEnum.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                        if (d.ID != curId) _deviceStale = true;
+                    }
+                    catch { _deviceStale = true; }
+                    finally { _probingDevice = false; }
+                });
             }
             return _device;
         }
@@ -39,6 +63,7 @@ public sealed class AudioService
     private void Forget()
     {
         _meter = null; _meterDevice = null;
+        _sessionMgr = null; _sessionMgrDevice = null;
         _found = null; _foundFor = "";
         var d = _device;
         _device = null;
@@ -73,21 +98,32 @@ public sealed class AudioService
         }
     }
 
+    private AudioSessionManager? _sessionMgr;
+    private MMDevice? _sessionMgrDevice;
+    private readonly Dictionary<int, (string Name, string Pkg)> _pidAudioInfo = [];
+    private int _sessionPolls;
     private string _foundFor = "";
     private AudioSessionControl? _found;
     private long _foundAt;
 
     /// <summary>
     /// Finds the audio session of the player app (by its media id: a Store app's package family, a program's
-    /// exe; see <see cref="AudioMatch"/>); null = use master volume. Kept for two seconds: a mouse wheel asks
-    /// many times a second.
+    /// exe; see <see cref="AudioMatch"/>); null = use master volume.
     /// </summary>
     private AudioSessionControl? FindSession(string appId)
     {
         var device = Device;
         if (device == null || string.IsNullOrWhiteSpace(appId)) return null;
         long now = Environment.TickCount64;
-        if (appId == _foundFor && now - _foundAt < 2000) return _found;
+        if (appId == _foundFor && now - _foundAt < (_found != null ? 15000 : 5000))
+        {
+            try
+            {
+                if (_found == null || _found.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateExpired)
+                    return _found;
+            }
+            catch { _found = null; }
+        }
 
         // browsers have several sessions: of the best-matching ones, take the one that is actually making sound
         AudioSessionControl? best = null;
@@ -95,18 +131,27 @@ public sealed class AudioService
         float bestPeak = -1;
         try
         {
-            var manager = device.AudioSessionManager;
-            manager.RefreshSessions();
-            var sessions = manager.Sessions;
+            if (++_sessionPolls % 40 == 0) _pidAudioInfo.Clear();
+            if (_sessionMgr == null || !ReferenceEquals(_sessionMgrDevice, device))
+            {
+                _sessionMgr = device.AudioSessionManager;
+                _sessionMgrDevice = device;
+            }
+            _sessionMgr.RefreshSessions();
+            var sessions = _sessionMgr.Sessions;
             for (int i = 0; i < sessions.Count; i++)
             {
                 var s = sessions[i];
                 if (s.IsSystemSoundsSession) continue;
                 int pid = (int)s.GetProcessID;
-                string name;
-                try { using var p = Process.GetProcessById(pid); name = p.ProcessName; }
-                catch { continue; }
-                int score = AudioMatch.Score(appId, name, Native.PackageFamilyOf(pid));
+                if (pid <= 0) continue;
+                if (!_pidAudioInfo.TryGetValue(pid, out var info))
+                {
+                    try { using var p = Process.GetProcessById(pid); info = (p.ProcessName, Native.PackageFamilyOf(pid)); }
+                    catch { continue; }
+                    _pidAudioInfo[pid] = info;
+                }
+                int score = AudioMatch.Score(appId, info.Name, info.Pkg);
                 if (score == 0 || score < bestScore) continue;
                 float peak = 0;
                 try { peak = s.AudioMeterInformation.MasterPeakValue; } catch { /* the session went away */ }

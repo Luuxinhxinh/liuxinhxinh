@@ -12,6 +12,9 @@ namespace DynamicIsland.Views;
 
 public partial class SettingsWindow : Window
 {
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new NoSubtreeWindowAutomationPeer(this);
+
     private readonly MainWindow _main;
     private readonly Settings _s = Settings.Current;
     private string _currentSection = "general";

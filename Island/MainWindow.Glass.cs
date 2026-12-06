@@ -93,15 +93,40 @@ public partial class MainWindow
         var c = (FindResource("IslandBg") as SolidColorBrush)?.Color ?? Colors.Black;
         c.A = 255;
         bool expanded = _mode != Mode.Compact;
-        bool photo = PhotoHost.Visibility == Visibility.Visible;
+        bool photo = _photoPrebaked && _photoBrush != null || PhotoHost.Visibility == Visibility.Visible;
+        bool useBrushOnly = photo && _photoPrebaked && _photoBrush != null && (_settings.PhotoFit ?? "fill") == "fill";
+        var wantPhotoHostVis = photo && !useBrushOnly ? Visibility.Visible : Visibility.Collapsed;
+        if (PhotoHost.Visibility != wantPhotoHostVis) PhotoHost.Visibility = wantPhotoHostVis;
+
         // see-through only over a picture: the frost (when it covers the island) or your photo
         bool overPicture = photo || (IslandGlass && !Lite && _frostCovers);
         double tint = overPicture && !photo ? Math.Clamp(_settings.GlassTint, 20, 100) / 100.0 : 1;
         // the folded pill stays readable: never thinner than 80 %
         double body = expanded ? tint : Math.Max(tint, 0.8);
-        // Over a custom photo: always use a pure deep dark tint controlled by PhotoDim (never milky white)
+        // Over a custom photo: in "fill" mode draw directly via frozen ImageBrush on IslandShape (no extra UnderClipHost layer)
         double pDim = Math.Clamp(_settings.PhotoDim, 10, 85) / 100.0;
-        if (photo)
+        if (useBrushOnly)
+        {
+            if (expanded)
+            {
+                if (!ReferenceEquals(IslandShape.Fill, _photoBrush)) IslandShape.Fill = _photoBrush;
+                return;
+            }
+            if (!ReferenceEquals(IslandShape.Fill, _photoBrush)) IslandShape.Fill = _photoBrush;
+            return;
+        }
+        if (photo && _photoPrebaked)
+        {
+            if (expanded)
+            {
+                if (IslandShape.Fill != Brushes.Transparent) IslandShape.Fill = Brushes.Transparent;
+                return;
+            }
+            c = Color.FromRgb(0x06, 0x08, 0x0E);
+            double extra = Math.Max(0, (0.58 - pDim) / Math.Max(0.15, 1.0 - pDim));
+            body = extra;
+        }
+        else if (photo)
         {
             c = Color.FromRgb(0x06, 0x08, 0x0E);
             body = expanded ? pDim : Math.Max(pDim, 0.58);
@@ -547,10 +572,15 @@ public partial class MainWindow
     }
 
     /// <summary>Called whenever the outline changes: keep frost and aura glued to the shape.</summary>
+    private Geometry? _shadowClipSource;
+    private Geometry? _shadowClipCached;
+    private double _shadowClipW = -1, _shadowClipH = -1;
+
     private void ShapeChanged(Geometry g, double width)
     {
         bool morphing = _rendering && (!_w.IsSettled || !_h.IsSettled);
         bool orb = OrbGeometryActive;
+        double h = Math.Max(1, Island.Height);
 
         // During active size morph, skip expensive CombinedGeometry(Exclude) shadow mask.
         if (morphing)
@@ -558,31 +588,46 @@ public partial class MainWindow
             if (ShadowHost.Clip != null) ShadowHost.Clip = null;
             IslandShadowPath.Data = g;
             ShadowHost.Width = width;
-            ShadowHost.Height = Math.Max(1, Island.Height);
+            ShadowHost.Height = h;
         }
         else
         {
             IslandShadowPath.Data = g;
             ShadowHost.Width = width;
-            ShadowHost.Height = Math.Max(1, Island.Height);
-            var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-200, -200, width + 400, Island.Height + 400)), g);
-            outside.Freeze();
-            ShadowHost.Clip = outside;
+            ShadowHost.Height = h;
+            if (_shadowClipCached == null || !ReferenceEquals(_shadowClipSource, g) ||
+                Math.Abs(_shadowClipW - width) > 0.5 || Math.Abs(_shadowClipH - h) > 0.5)
+            {
+                var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-200, -200, width + 400, h + 400)), g);
+                var flat = outside.GetFlattenedPathGeometry(1.5, ToleranceType.Absolute);
+                flat.Freeze();
+                _shadowClipSource = g;
+                _shadowClipW = width;
+                _shadowClipH = h;
+                _shadowClipCached = flat;
+            }
+            if (!ReferenceEquals(ShadowHost.Clip, _shadowClipCached))
+                ShadowHost.Clip = _shadowClipCached;
         }
 
-        if (!ReferenceEquals(FrostHost.Clip, g)) FrostHost.Clip = g;
-        if (!ReferenceEquals(PhotoHost.Clip, g)) PhotoHost.Clip = g;
-        if (!ReferenceEquals(Season.Clip, g)) Season.Clip = g;
-        if (!ReferenceEquals(AuraHost.Clip, g)) AuraHost.Clip = g;
-        if (!ReferenceEquals(IslandFx.Clip, g)) IslandFx.Clip = g;
-        if (!ReferenceEquals(AuraLine.Clip, g)) AuraLine.Clip = g;
+        Geometry? underClip = (FrostHost.Visibility == Visibility.Visible || PhotoHost.Visibility == Visibility.Visible) ? g : null;
+        if (!ReferenceEquals(UnderClipHost.Clip, underClip)) UnderClipHost.Clip = underClip;
+        bool pauseSeason = morphing && Season.Kind != "liquid";
+        bool overVisible = (!pauseSeason && Season.IsVisible) || AuraHost.Visibility == Visibility.Visible || AuraLine.Visibility == Visibility.Visible || IslandFx.Visibility == Visibility.Visible;
+        Geometry? overClip = overVisible ? g : null;
+        if (!ReferenceEquals(OverClipHost.Clip, overClip)) OverClipHost.Clip = overClip;
 
         Season.Outline = g;
+        if (Season.SuspendDrawing != pauseSeason)
+        {
+            Season.SuspendDrawing = pauseSeason;
+            if (!pauseSeason && Season.IsVisible) Season.InvalidateVisual();
+        }
         if (!morphing && Season.Kind == "liquid" && Season.IsVisible) Season.InvalidateVisual();   // its rim light is drawn along this outline
         Season.Width = Math.Max(1, width);
         Season.Height = Math.Max(1, Island.Height);
         double photoW = orb ? width + OrbExtraWidth : width;
-        LayoutPhoto(photoW, Island.Height);
+        LayoutPhoto(photoW, Island.Height, force: false, morphing: morphing);
         PlaceFrost(width, Island.Height);
         if (!morphing) CaptureFrost();
         AuraFill.Width = photoW;
@@ -597,13 +642,28 @@ public partial class MainWindow
     private double _lastPhotoW, _lastPhotoH;
     private string _lastPhotoFit = "";
     private int _lastPhotoOff = -1;
+    private readonly BitmapCache _photoCache = new() { EnableClearType = false, SnapsToDevicePixels = false };
+    private bool _photoWasMorphing;
 
-    private void LayoutPhoto(double width, double height, bool force = false)
+    private void LayoutPhoto(double width, double height, bool force = false, bool morphing = false)
     {
         if (PhotoHost.Visibility != Visibility.Visible || PhotoImage.Source is not System.Windows.Media.Imaging.BitmapSource bmp)
             return;
 
+        if (morphing != _photoWasMorphing)
+        {
+            _photoWasMorphing = morphing;
+            RenderOptions.SetBitmapScalingMode(PhotoImage, morphing ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.LowQuality);
+            PhotoHost.CacheMode = morphing ? null : _photoCache;
+        }
+        else if (!morphing && PhotoHost.CacheMode == null)
+        {
+            PhotoHost.CacheMode = _photoCache;
+        }
+
         double w = Math.Max(1, width), h = Math.Max(1, height);
+        PhotoHost.Width = w;
+        PhotoHost.Height = h;
         string fit = _settings.PhotoFit ?? "fill";
         int offY = Math.Clamp(_settings.PhotoOffsetY, 0, 100);
 

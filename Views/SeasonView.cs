@@ -131,6 +131,7 @@ public sealed class SeasonView : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
+        if (SuspendDrawing) return;
         double w = ActualWidth, h = ActualHeight;
         if (w < 2 || h < 2 || _kind.Length == 0) return;
         if (_bits.Count == 0 && _kind is "winter" or "spring" or "autumn") Reset();
@@ -190,7 +191,11 @@ public sealed class SeasonView : FrameworkElement
         {
             var b = _bits[i];
             double px = b.X * w;
-            dc.PushTransform(new RotateTransform(b.Angle, px, b.Y));
+            double rad = b.Angle * Math.PI / 180.0;
+            double cos = Math.Cos(rad), sin = Math.Sin(rad);
+            var mt = new MatrixTransform(cos, sin, -sin, cos, px - px * cos + b.Y * sin, b.Y - px * sin - b.Y * cos);
+            mt.Freeze();
+            dc.PushTransform(mt);
             dc.DrawEllipse(PetalColors[(int)(b.Hue * PetalColors.Length) % PetalColors.Length], null, new Point(px, b.Y), b.Size, b.Size * 0.55);
             dc.Pop();
         }
@@ -332,8 +337,19 @@ public sealed class SeasonView : FrameworkElement
     private static readonly SolidColorBrush Cup = B(0xFF, 0xF4, 0xE9, 0xDA);
     private static readonly SolidColorBrush Tea = B(0xFF, 0x9A, 0x4E, 0x1C);
     private static readonly Pen CupHandle = P(Cup, 1.4);
-    private static readonly Pen Steam = P(B(0x80, 0xFF, 0xFF, 0xFF), 1.1);
+    private static readonly Pen[] SteamPens = Enumerable.Range(0, 9).Select(i =>
+        P(B((byte)(0x38 + i * 16), 0xFF, 0xFF, 0xFF), 1.1)).ToArray();
+    private static readonly LinearGradientBrush AutumnWarmGlow = MakeFrozenVerticalGlow(Color.FromArgb(0x00, 0xFF, 0x8A, 0x3D), Color.FromArgb(0x4C, 0xFF, 0x8A, 0x3D));
     private static Geometry? _leaf;
+
+    internal bool SuspendDrawing { get; set; }
+
+    private static LinearGradientBrush MakeFrozenVerticalGlow(Color top, Color bottom)
+    {
+        var b = new LinearGradientBrush(top, bottom, 90);
+        b.Freeze();
+        return b;
+    }
 
     private static Geometry LeafShape()
     {
@@ -351,22 +367,23 @@ public sealed class SeasonView : FrameworkElement
 
     private void DrawLeaf(DrawingContext dc, double x, double y, double size, double angle, double hue)
     {
-        dc.PushTransform(new TranslateTransform(x, y));
-        dc.PushTransform(new RotateTransform(angle));
-        dc.PushTransform(new ScaleTransform(size, size * (0.75 + 0.25 * Math.Abs(Math.Cos(angle * 0.05)))));   // tumbling: seen from the side now and then
+        double rad = angle * Math.PI / 180.0;
+        double cos = Math.Cos(rad), sin = Math.Sin(rad);
+        double sy = size * (0.75 + 0.25 * Math.Abs(Math.Cos(angle * 0.05))); // tumbling: seen from the side now and then
+        var leafXf = new MatrixTransform(size * cos, size * sin, -sy * sin, sy * cos, x, y);
+        leafXf.Freeze();
+        dc.PushTransform(leafXf);
         dc.DrawGeometry(LeafColors[(int)(hue * LeafColors.Length) % LeafColors.Length], null, LeafShape());
         dc.Pop();
-        dc.DrawLine(LeafVein, new Point(-size * 0.8 * Math.Cos(0), 0), new Point(size * 0.8, 0));
-        dc.Pop();
-        dc.Pop();
+        double vx = size * 0.8 * cos, vy = size * 0.8 * sin;
+        dc.DrawLine(LeafVein, new Point(x - vx, y - vy), new Point(x + vx, y + vy));
     }
 
     private void DrawAutumn(DrawingContext dc, double w, double h)
     {
-        // cosy: warm light rising from the bottom
-        var warm = new RadialGradientBrush(Color.FromArgb(0x55, 0xFF, 0x8A, 0x3D), Color.FromArgb(0, 0xFF, 0x8A, 0x3D))
-        { Center = new Point(0.5, 1.1), GradientOrigin = new Point(0.5, 1.1), RadiusX = 0.7, RadiusY = Compact ? 1.2 : 0.55 };
-        dc.DrawRectangle(warm, null, new Rect(0, 0, w, h));
+        // cosy: warm light rising from the bottom (frozen linear gradient on lower band avoids 500K-pixel software radial sqrt)
+        double glowH = Compact ? h : Math.Min(h, 110);
+        dc.DrawRectangle(AutumnWarmGlow, null, new Rect(0, h - glowH, w, glowH));
         if (!Compact)
         {
             // a cup of tea in the corner, steaming
@@ -384,9 +401,8 @@ public sealed class SeasonView : FrameworkElement
                     for (int j = 1; j <= 6; j++) c.LineTo(new Point(sx + Math.Sin(ph + j * 0.9) * 1.8, cy - 12 - j * 2.2), true, true);
                 }
                 s.Freeze();
-                dc.PushOpacity(0.5 + 0.3 * Math.Sin(ph));
-                dc.DrawGeometry(null, Steam, s);
-                dc.Pop();
+                int idx = Math.Clamp((int)Math.Round((0.5 + 0.5 * Math.Sin(ph)) * (SteamPens.Length - 1)), 0, SteamPens.Length - 1);
+                dc.DrawGeometry(null, SteamPens[idx], s);
             }
         }
         int limit = Compact ? 6 : _bits.Count;

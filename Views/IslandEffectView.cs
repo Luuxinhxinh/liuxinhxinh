@@ -42,6 +42,7 @@ public sealed class IslandEffectView : FrameworkElement
     private double _lastRenderW;
     private double _lastRenderH;
     private string _lastRenderKind = "";
+    private bool _idleSettled;
     private double _energy;
     private double _bass;
     private double _mid;
@@ -88,6 +89,7 @@ public sealed class IslandEffectView : FrameworkElement
             var next = value ?? "none";
             if (_kind == next) return;
             _kind = next;
+            _idleSettled = false;
             InvalidateVisual();
         }
     }
@@ -122,6 +124,8 @@ public sealed class IslandEffectView : FrameworkElement
         _cornerRadius = Math.Max(4, cornerRadius);
 
         // Smooth HSL color transitions (~0.55s crossfade, never snaps or turns muddy gray)
+        bool colorsMoving = Math.Abs(_curPrimary.R - _targetPrimary.R) + Math.Abs(_curPrimary.G - _targetPrimary.G) + Math.Abs(_curPrimary.B - _targetPrimary.B)
+                          + Math.Abs(_curSecondary.R - _targetSecondary.R) + Math.Abs(_curSecondary.G - _targetSecondary.G) + Math.Abs(_curSecondary.B - _targetSecondary.B) > 2;
         double colorAlpha = 1.0 - Math.Exp(-dt * 4.2);
         _curPrimary = LerpHsl(_curPrimary, _targetPrimary, colorAlpha);
         _curSecondary = LerpHsl(_curSecondary, _targetSecondary, colorAlpha);
@@ -211,12 +215,31 @@ public sealed class IslandEffectView : FrameworkElement
 
         if (_kind == "none" || string.IsNullOrEmpty(_kind)) return;
 
-        // Pace layered-window redraws (~32fps when expanded, ~48fps when compact) to keep UI fluid
-        _renderAccum += dt;
-        double minInterval = ActualHeight > 60 ? 1.0 / 32.0 : 1.0 / 48.0;
         bool layoutChanged = _lastRenderKind != _kind
             || Math.Abs(ActualWidth - _lastRenderW) > 1.5
             || Math.Abs(ActualHeight - _lastRenderH) > 1.5;
+
+        bool audioOnly = _kind is "bass" or "vu" or "eq";
+        bool silentRest = audioOnly && !layoutChanged && !colorsMoving
+            && rawPeak < 0.005 && _energy < 0.004 && _bass < 0.004 && _beat < 0.004
+            && _vuPeakHold < 0.004 && _bassWavePos >= 1.0;
+        if (silentRest)
+        {
+            if (_idleSettled) return;
+            _idleSettled = true;
+            _renderAccum = 0;
+            _lastRenderKind = _kind;
+            _lastRenderW = ActualWidth;
+            _lastRenderH = ActualHeight;
+            InvalidateVisual();
+            return;
+        }
+        _idleSettled = false;
+
+        // Pace layered-window redraws (~24fps when expanded in software mode, ~36fps when compact) to keep UI fluid
+        _renderAccum += dt;
+        bool sw = RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
+        double minInterval = ActualHeight > 60 ? (sw ? 1.0 / 24.0 : 1.0 / 32.0) : (sw ? 1.0 / 32.0 : 1.0 / 48.0);
         if (!layoutChanged && _renderAccum < minInterval) return;
 
         _renderAccum = 0;
