@@ -3668,7 +3668,7 @@ public partial class MainWindow : Window
             }
             _rendering = false;
             if (_morphSnapActive) EndExpandedMorphSnapshot();
-            UpdateShape(false);
+            UpdateShape(false, force: true);
             ShrinkWindowToPill();
             Dispatcher.InvokeAsync(CaptureFrost, System.Windows.Threading.DispatcherPriority.Background);
         }

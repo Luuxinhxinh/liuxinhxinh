@@ -387,7 +387,7 @@ public partial class MainWindow
     private bool _lastShapeDynamic;
     private long _lastDynamicShapeTicks;
 
-    private void UpdateShape(bool liquid)
+    private void UpdateShape(bool liquid, bool force = false)
     {
         double w = Island.Width, h = Island.Height;
         if (double.IsNaN(w) || double.IsNaN(h) || w < 2 || h < 2) return;
@@ -401,7 +401,7 @@ public partial class MainWindow
         bool orbActive = OrbGeometryActive;
         bool orbMoving = orbActive && (!_petOrbMerge.IsSettled || Math.Abs(_petOrbMerge.Value - _lastOrbShapeM) > 0.002);
         bool dynamicShape = bump < 0 || (liquid && !_settings.Docked) || orbMoving || orbActive != _lastOrbActive;
-        if (!dynamicShape && !_lastShapeDynamic &&
+        if (!force && !dynamicShape && !_lastShapeDynamic &&
             Math.Abs(w - _lastShapeW) < 0.05 && Math.Abs(h - _lastShapeH) < 0.05 && Math.Abs(r - _lastShapeR) < 0.05)
             return;
 
