@@ -177,13 +177,13 @@
             <TextBlock x:Name="ToastIcon" FontFamily="{StaticResource IconFont}" FontSize="15"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
-          <Border x:Name="ToastPetWrap" Width="62" Height="50" Visibility="Collapsed" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+          <Border x:Name="ToastPetWrap" Width="40" Height="40" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
             <Border.RenderTransform>
               <ScaleTransform x:Name="ToastPetScale" ScaleX="1" ScaleY="1"/>
             </Border.RenderTransform>
-            <v:CharacterView x:Name="ToastPet" Width="56" Height="46" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <v:CharacterView x:Name="ToastPet" Width="36" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
-          <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+          <StackPanel x:Name="ToastTextStack" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
             <TextBlock x:Name="ToastTitle" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
             <TextBlock x:Name="ToastText" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
@@ -1381,13 +1381,12 @@
                 </Border>
 
                 <Border Grid.Column="2" Style="{StaticResource Tile}" Padding="12,10">
-                  <StackPanel>
-                    <TextBlock Text="Kết bạn 1 chạm (Mã hoặc IP)" Style="{StaticResource Caption}"/>
-                    <DockPanel Margin="0,6,0,5">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Nhập tên, mã hoặc ip máy để kết bạn" Style="{StaticResource Caption}" FontSize="12" FontWeight="SemiBold"/>
+                    <DockPanel Margin="0,8,0,0">
                       <Button Style="{StaticResource AccentPill}" DockPanel.Dock="Right" Content="Kết nối" Padding="12,5" Margin="6,0,0,0" Click="FriendAdd_Click"/>
-                      <TextBox x:Name="FriendAddBox" Style="{StaticResource SoftBox}" Height="30" FontSize="12" KeyDown="FriendAddBox_KeyDown"/>
+                      <TextBox x:Name="FriendAddBox" Style="{StaticResource SoftBox}" Height="32" FontSize="12" KeyDown="FriendAddBox_KeyDown"/>
                     </DockPanel>
-                    <TextBlock Text="Chỉ cần 1 phía nhập mã — cả 2 bên tự hiện nhau &amp; thấy trạng thái live." Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="10.5"/>
                   </StackPanel>
                 </Border>
               </Grid>
@@ -1402,11 +1401,11 @@
                 </DockPanel>
               </Border>
 
-              <!-- Modern inline message composer for selected friend -->
+              <!-- Persistent 2-way chat + media/file viewer for selected friend -->
               <Border x:Name="FriendComposeCard" Style="{StaticResource Tile}" Padding="12,10" Margin="0,0,0,8" Visibility="Collapsed"
-                      Background="#182235" BorderBrush="#4C7BF4" BorderThickness="1">
+                      Background="#141C2B" BorderBrush="#4C7BF4" BorderThickness="1">
                 <StackPanel>
-                  <DockPanel Margin="0,0,0,7">
+                  <DockPanel Margin="0,0,0,6">
                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" Width="22" Height="22" FontSize="10"
                             ToolTip="Đóng" Click="FriendComposeClose_Click"/>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -1414,15 +1413,20 @@
                       <TextBlock x:Name="FriendComposeTitle" Text="Nhắn tới bạn" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
                   </DockPanel>
-                  <WrapPanel Margin="0,0,0,7">
-                    <Button Style="{StaticResource GhostPill}" Content="Alo 👋" Padding="8,2.5" FontSize="10.5" Margin="0,0,5,0" Click="FriendQuickChip_Click"/>
-                    <Button Style="{StaticResource GhostPill}" Content="Đang làm gì đó?" Padding="8,2.5" FontSize="10.5" Margin="0,0,5,0" Click="FriendQuickChip_Click"/>
-                    <Button Style="{StaticResource GhostPill}" Content="Chơi game k?" Padding="8,2.5" FontSize="10.5" Margin="0,0,5,0" Click="FriendQuickChip_Click"/>
-                    <Button Style="{StaticResource GhostPill}" Content="Nghe nhạc chung đi 🎵" Padding="8,2.5" FontSize="10.5" Click="FriendQuickChip_Click"/>
+                  <ScrollViewer x:Name="FriendChatScroll" MaxHeight="132" VerticalScrollBarVisibility="Auto" Margin="0,0,0,7">
+                    <StackPanel x:Name="FriendChatMessages"/>
+                  </ScrollViewer>
+                  <WrapPanel Margin="0,0,0,6">
+                    <Button Style="{StaticResource GhostPill}" Content="Alo 👋" Padding="8,2" FontSize="10" Margin="0,0,5,0" Click="FriendQuickChip_Click"/>
+                    <Button Style="{StaticResource GhostPill}" Content="Đang làm gì đó?" Padding="8,2" FontSize="10" Margin="0,0,5,0" Click="FriendQuickChip_Click"/>
+                    <Button Style="{StaticResource GhostPill}" Content="Chơi game k?" Padding="8,2" FontSize="10" Margin="0,0,5,0" Click="FriendQuickChip_Click"/>
+                    <Button Style="{StaticResource GhostPill}" Content="Nghe nhạc chung đi 🎵" Padding="8,2" FontSize="10" Click="FriendQuickChip_Click"/>
                   </WrapPanel>
                   <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource AccentPill}" Content="Gửi tin" Padding="14,5" FontSize="11.5" Margin="7,0,0,0" Click="FriendComposeSend_Click"/>
-                    <TextBox x:Name="FriendComposeBox" Style="{StaticResource SoftBox}" Height="32" FontSize="12" KeyDown="FriendComposeBox_KeyDown"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource AccentPill}" Content="Gửi tin" Padding="13,5" FontSize="11" Margin="6,0,0,0" Click="FriendComposeSend_Click"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8E5;" Width="30" Height="30" FontSize="13" Margin="6,0,0,0"
+                            ToolTip="Gửi file / ảnh trực tiếp" Click="FriendComposeAttach_Click"/>
+                    <TextBox x:Name="FriendComposeBox" Style="{StaticResource SoftBox}" Height="30" FontSize="12" KeyDown="FriendComposeBox_KeyDown"/>
                   </DockPanel>
                 </StackPanel>
               </Border>

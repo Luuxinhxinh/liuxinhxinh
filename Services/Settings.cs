@@ -23,6 +23,16 @@ public sealed class BookmarkItem
     public DateTime AddedAt { get; set; } = DateTime.Now;
 }
 
+public sealed class FriendChatItem
+{
+    public bool FromMe { get; set; }
+    public string SenderName { get; set; } = "";
+    public string Kind { get; set; } = "text"; // "text" | "image" | "file"
+    public string Text { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public DateTime Time { get; set; } = DateTime.Now;
+}
+
 public sealed class FriendEntry
 {
     public string DeviceId { get; set; } = "";
@@ -32,6 +42,7 @@ public sealed class FriendEntry
     public string Pet { get; set; } = "owl";
     public string LastIp { get; set; } = "";
     public DateTime AddedAt { get; set; } = DateTime.Now;
+    public List<FriendChatItem> ChatHistory { get; set; } = [];
 }
 
 public sealed class Reminder

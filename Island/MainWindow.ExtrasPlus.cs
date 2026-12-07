@@ -414,18 +414,23 @@ public partial class MainWindow
             ShowFriendReactionNotice(fromName, string.IsNullOrWhiteSpace(fromPet) ? "owl" : fromPet, customModel, customBmp, emo, label);
         });
 
-        _friendPeer.MessageReceived += (fromName, text) => Dispatcher.BeginInvoke(() =>
+        _friendPeer.MessageReceived += (devId, code, fromName, text) => Dispatcher.BeginInvoke(() =>
         {
             Character.Cheer();
             MenuBuddy.Cheer();
+            var fr = FindLocalFriend(devId, code, fromName);
+            if (fr != null) AppendFriendChat(fr, new FriendChatItem { FromMe = false, SenderName = fromName, Kind = "text", Text = text, Time = DateTime.Now });
             ShowToast("\uE8BD", L.F("Tin nhắn từ {0}", fromName), text, ms: 4800);
         });
 
-        _friendPeer.FileReceived += (fromName, fileName, savedPath) => Dispatcher.BeginInvoke(() =>
+        _friendPeer.FileReceived += (devId, code, fromName, fileName, savedPath) => Dispatcher.BeginInvoke(() =>
         {
             Character.Cheer();
             MenuBuddy.Cheer();
-            ShowToast("\uE896", L.F("{0} gửi file cho bạn", fromName), fileName, () =>
+            var fr = FindLocalFriend(devId, code, fromName);
+            string kind = IsImageFile(savedPath) ? "image" : "file";
+            if (fr != null) AppendFriendChat(fr, new FriendChatItem { FromMe = false, SenderName = fromName, Kind = kind, Text = fileName, FilePath = savedPath, Time = DateTime.Now });
+            ShowToast("\uE896", L.F("{0} gửi {1}", fromName, kind == "image" ? L.T("ảnh") : L.T("file")), fileName, () =>
             {
                 try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{savedPath}\"") { UseShellExecute = true }); } catch { }
             }, ms: 5500, keep: true);
@@ -464,30 +469,30 @@ public partial class MainWindow
         {
             _toastKept = null;
             ToastBadge.Visibility = Visibility.Collapsed;
+            ToastTextStack.Visibility = Visibility.Collapsed;
+            ToastView.Margin = new Thickness(0);
             ToastPetWrap.Visibility = Visibility.Visible;
+            ToastPet.ScaleFactor = 1.0;
             ToastPet.PreviewCustomModel = customModel;
             ToastPet.PreviewCustomBitmap = customBmp;
             ToastPet.Kind = fromPet;
             ToastPet.Emote(emo);
             ToastPet.Tick(0.05);
-            ToastPetScale.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1.55, 1.15, TimeSpan.FromMilliseconds(460))
+            ToastPetScale.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1.22, 1.0, TimeSpan.FromMilliseconds(380))
             {
-                EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = 0.65, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+                EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = 0.45, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
             });
-            ToastPetScale.BeginAnimation(ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(1.55, 1.15, TimeSpan.FromMilliseconds(460))
+            ToastPetScale.BeginAnimation(ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(1.22, 1.0, TimeSpan.FromMilliseconds(380))
             {
-                EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = 0.65, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+                EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = 0.45, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
             });
-            ToastTitle.Text = title;
-            ToastText.Text = sub;
-            ToastText.Visibility = Visibility.Visible;
             _toastAction = null;
             PulseGlow(Color.FromRgb(0xFF, 0x5C, 0x8A));
             bool already = _mode == Mode.Toast;
             SetMode(Mode.Toast);
-            if (already) { Kick(3); Squish(1.06); Dispatcher.InvokeAsync(async () => { await Task.Delay(160); Unsquish(1); }); }
+            if (already) { MorphTo(TargetSize(Mode.Toast)); Kick(3); Squish(1.04); Dispatcher.InvokeAsync(async () => { await Task.Delay(140); Unsquish(1); }); }
             _toastTimer.Stop();
-            _toastTimer.Interval = TimeSpan.FromMilliseconds(4400);
+            _toastTimer.Interval = TimeSpan.FromMilliseconds(4200);
             _toastTimer.Start();
         }
     }
@@ -572,31 +577,7 @@ public partial class MainWindow
                     Padding = new Thickness(9, 3.5, 9, 3.5),
                     Margin = new Thickness(0, 0, 4, 0),
                 };
-                sendBtn.Click += async (_, _) =>
-                {
-                    var dlg = new Microsoft.Win32.OpenFileDialog
-                    {
-                        Title = L.F("Gửi file trực tiếp tới {0}", displayName),
-                        Multiselect = true,
-                    };
-                    if (dlg.ShowDialog() != true || dlg.FileNames.Length == 0) return;
-                    sendBtn.IsEnabled = false;
-                    int okCount = 0;
-                    string lastErr = "";
-                    foreach (var fp in dlg.FileNames)
-                    {
-                        if (_friendPeer != null)
-                        {
-                            var (ok, err) = await _friendPeer.SendFileToFriendAsync(friend, fp);
-                            if (ok) okCount++; else lastErr = err;
-                        }
-                    }
-                    sendBtn.IsEnabled = true;
-                    if (okCount > 0)
-                        ShowToast("\uE898", L.F("Đã gửi {0} file tới {1}", okCount, displayName), System.IO.Path.GetFileName(dlg.FileNames[0]), ms: 3200);
-                    else
-                        ShowToast("\uE7BA", L.T("Không gửi được file"), string.IsNullOrEmpty(lastErr) ? L.T("Bạn bè chưa online") : lastErr, ms: 3800);
-                };
+                sendBtn.Click += async (_, _) => await SendFilesToFriendFromUiAsync(friend, displayName, sendBtn);
                 DockPanel.SetDock(sendBtn, Dock.Right);
                 row.Children.Add(sendBtn);
 
@@ -611,9 +592,10 @@ public partial class MainWindow
                 msgBtn.Click += (_, _) =>
                 {
                     _composeTarget = friend;
-                    FriendComposeTitle.Text = L.F("Nhắn tới {0}", displayName);
+                    FriendComposeTitle.Text = L.F("Trò chuyện với {0}", displayName);
                     FriendComposeDot.Fill = new SolidColorBrush(online ? Color.FromRgb(0x30, 0xD1, 0x58) : Color.FromRgb(0x6B, 0x72, 0x80));
                     FriendComposeCard.Visibility = Visibility.Visible;
+                    RenderFriendChat();
                     FriendComposeBox.Focus();
                     Remeasure();
                 };
@@ -717,15 +699,189 @@ public partial class MainWindow
         if (e.Key == Key.Enter) SendComposeMessage();
     }
 
+    private FriendEntry? FindLocalFriend(string deviceId, string code, string name) =>
+        _settings.Friends.FirstOrDefault(f => !string.IsNullOrWhiteSpace(deviceId) && string.Equals(f.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase))
+        ?? _settings.Friends.FirstOrDefault(f => !string.IsNullOrWhiteSpace(code) && string.Equals(f.Code, code, StringComparison.OrdinalIgnoreCase))
+        ?? _settings.Friends.FirstOrDefault(f => !string.IsNullOrWhiteSpace(name) && string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsImageFile(string path)
+    {
+        var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+        return ext is ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif" or ".bmp";
+    }
+
+    private void AppendFriendChat(FriendEntry friend, FriendChatItem item)
+    {
+        friend.ChatHistory ??= [];
+        friend.ChatHistory.Add(item);
+        if (friend.ChatHistory.Count > 60)
+            friend.ChatHistory.RemoveRange(0, friend.ChatHistory.Count - 60);
+        _settings.Save();
+        if (_composeTarget != null && (_composeTarget == friend || (!string.IsNullOrEmpty(friend.DeviceId) && _composeTarget.DeviceId == friend.DeviceId)) && FriendComposeCard.Visibility == Visibility.Visible)
+            RenderFriendChat();
+    }
+
+    private void RenderFriendChat()
+    {
+        if (FriendChatMessages == null || _composeTarget == null) return;
+        FriendChatMessages.Children.Clear();
+        var history = _composeTarget.ChatHistory ?? [];
+        if (history.Count == 0)
+        {
+            FriendChatMessages.Children.Add(new TextBlock
+            {
+                Text = L.T("Chưa có tin nhắn nào. Nhắn hoặc gửi ảnh/file trực tiếp ở dưới!"),
+                Style = (Style)FindResource("Muted"),
+                FontSize = 10.5,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 10, 0, 10),
+            });
+            return;
+        }
+
+        foreach (var msg in history.TakeLast(40))
+        {
+            bool me = msg.FromMe;
+            var bubble = new Border
+            {
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(9, 6, 9, 6),
+                Margin = new Thickness(me ? 48 : 0, 0, me ? 0 : 48, 5),
+                HorizontalAlignment = me ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                Background = me ? new SolidColorBrush(Color.FromArgb(75, 0x3B, 0x82, 0xF6)) : (Brush)FindResource("TileBg"),
+                BorderBrush = me ? new SolidColorBrush(Color.FromArgb(110, 0x60, 0xA5, 0xFA)) : (Brush)FindResource("TileStroke"),
+                BorderThickness = new Thickness(1),
+            };
+
+            var body = new StackPanel();
+            if (msg.Kind == "image" && !string.IsNullOrEmpty(msg.FilePath) && System.IO.File.Exists(msg.FilePath))
+            {
+                try
+                {
+                    var bi = new System.Windows.Media.Imaging.BitmapImage();
+                    bi.BeginInit();
+                    bi.UriSource = new Uri(msg.FilePath);
+                    bi.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bi.DecodePixelWidth = 180;
+                    bi.EndInit();
+                    bi.Freeze();
+                    var img = new Image
+                    {
+                        Source = bi,
+                        MaxWidth = 170,
+                        MaxHeight = 110,
+                        Stretch = Stretch.Uniform,
+                        Cursor = Cursors.Hand,
+                        ToolTip = msg.Text + "\n" + L.T("Bấm để mở ảnh"),
+                    };
+                    var capPath = msg.FilePath;
+                    img.MouseLeftButtonUp += (_, _) => { try { Process.Start(new ProcessStartInfo(capPath) { UseShellExecute = true }); } catch { } };
+                    body.Children.Add(img);
+                }
+                catch { }
+                body.Children.Add(new TextBlock { Text = msg.Text, FontSize = 10, Foreground = (Brush)FindResource("Fg2"), Margin = new Thickness(0, 3, 0, 0) });
+            }
+            else if (msg.Kind == "file" && !string.IsNullOrEmpty(msg.FilePath))
+            {
+                var fileRow = new StackPanel { Orientation = Orientation.Horizontal, Cursor = Cursors.Hand };
+                fileRow.Children.Add(new TextBlock { Text = "\uE8A5", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Foreground = new SolidColorBrush(Color.FromRgb(0x93, 0xC5, 0xFD)) });
+                fileRow.Children.Add(new TextBlock { Text = msg.Text, FontSize = 11.5, FontWeight = FontWeights.Medium, TextDecorations = TextDecorations.Underline, Foreground = (Brush)FindResource("Fg"), MaxWidth = 220, TextTrimming = TextTrimming.CharacterEllipsis });
+                var capPath = msg.FilePath;
+                fileRow.MouseLeftButtonUp += (_, _) =>
+                {
+                    try
+                    {
+                        if (System.IO.File.Exists(capPath)) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{capPath}\"") { UseShellExecute = true });
+                    }
+                    catch { }
+                };
+                body.Children.Add(fileRow);
+            }
+            else
+            {
+                body.Children.Add(new TextBlock { Text = msg.Text, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Fg") });
+            }
+
+            body.Children.Add(new TextBlock
+            {
+                Text = msg.Time.ToString("HH:mm"),
+                FontSize = 9,
+                Foreground = (Brush)FindResource("Fg3"),
+                HorizontalAlignment = me ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                Margin = new Thickness(0, 2, 0, 0),
+            });
+
+            bubble.Child = body;
+            FriendChatMessages.Children.Add(bubble);
+        }
+        FriendChatScroll?.ScrollToEnd();
+    }
+
+    private async Task SendFilesToFriendFromUiAsync(FriendEntry friend, string displayName, Button? btn = null)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = L.F("Gửi file trực tiếp tới {0}", displayName),
+            Multiselect = true,
+        };
+        if (dlg.ShowDialog() != true || dlg.FileNames.Length == 0) return;
+        if (btn != null) btn.IsEnabled = false;
+        int okCount = 0;
+        string lastErr = "";
+        foreach (var fp in dlg.FileNames)
+        {
+            if (_friendPeer != null)
+            {
+                var (ok, err) = await _friendPeer.SendFileToFriendAsync(friend, fp);
+                if (ok)
+                {
+                    okCount++;
+                    string selfName = string.IsNullOrWhiteSpace(_settings.FriendNickname) ? Environment.UserName : _settings.FriendNickname;
+                    AppendFriendChat(friend, new FriendChatItem
+                    {
+                        FromMe = true,
+                        SenderName = selfName,
+                        Kind = IsImageFile(fp) ? "image" : "file",
+                        Text = System.IO.Path.GetFileName(fp),
+                        FilePath = fp,
+                        Time = DateTime.Now,
+                    });
+                }
+                else lastErr = err;
+            }
+        }
+        if (btn != null) btn.IsEnabled = true;
+        if (okCount > 0)
+        {
+            _composeTarget = friend;
+            FriendComposeTitle.Text = L.F("Trò chuyện với {0}", displayName);
+            FriendComposeCard.Visibility = Visibility.Visible;
+            RenderFriendChat();
+            Remeasure();
+            ShowToast("\uE898", L.F("Đã gửi {0} file tới {1}", okCount, displayName), System.IO.Path.GetFileName(dlg.FileNames[0]), ms: 3200);
+        }
+        else
+        {
+            ShowToast("\uE7BA", L.T("Không gửi được file"), string.IsNullOrEmpty(lastErr) ? L.T("Bạn bè chưa online") : lastErr, ms: 3800);
+        }
+    }
+
+    private async void FriendComposeAttach_Click(object sender, RoutedEventArgs e)
+    {
+        var target = _composeTarget ?? _settings.Friends.FirstOrDefault();
+        if (target == null) return;
+        await SendFilesToFriendFromUiAsync(target, target.Name, sender as Button);
+    }
+
     private void SendComposeMessage()
     {
         var msg = FriendComposeBox.Text.Trim();
         var target = _composeTarget ?? _settings.Friends.FirstOrDefault();
         if (string.IsNullOrEmpty(msg) || target == null) return;
         _friendPeer?.SendMessageToFriend(target, msg);
+        string selfName = string.IsNullOrWhiteSpace(_settings.FriendNickname) ? Environment.UserName : _settings.FriendNickname;
+        AppendFriendChat(target, new FriendChatItem { FromMe = true, SenderName = selfName, Kind = "text", Text = msg, Time = DateTime.Now });
         FriendComposeBox.Clear();
-        FriendComposeCard.Visibility = Visibility.Collapsed;
-        ShowToast("\uE8BD", L.F("Đã gửi tới {0}", target.Name), msg, ms: 2400);
         Remeasure();
     }
 
@@ -736,17 +892,19 @@ public partial class MainWindow
         InitFriendsPeer();
 
         bool isUrl = input.StartsWith("http", StringComparison.OrdinalIgnoreCase) || input.Contains(':');
-        string codeKey = isUrl ? "LAN" : input.ToUpperInvariant();
-        if (!string.Equals(codeKey, _settings.FriendCode, StringComparison.OrdinalIgnoreCase) &&
-            !_settings.Friends.Any(f => string.Equals(f.Code, codeKey, StringComparison.OrdinalIgnoreCase)))
+        if (isUrl)
         {
-            _settings.Friends.Insert(0, new FriendEntry
+            if (!_settings.Friends.Any(f => string.Equals(f.LastIp, input, StringComparison.OrdinalIgnoreCase) || string.Equals(f.LanUrl, input, StringComparison.OrdinalIgnoreCase)))
             {
-                Code = codeKey,
-                Name = isUrl ? L.F("Máy {0}", input) : L.F("Bạn {0}", codeKey),
-                LanUrl = isUrl ? (input.StartsWith("http") ? input : "http://" + input) : "",
-            });
-            _settings.Save();
+                _settings.Friends.Insert(0, new FriendEntry
+                {
+                    Code = "LAN",
+                    Name = L.F("Máy {0}", input),
+                    LanUrl = input.StartsWith("http") ? input : "http://" + input,
+                    LastIp = input.Split(':')[0],
+                });
+                _settings.Save();
+            }
         }
 
         _friendPeer?.RequestPair(input);
@@ -754,7 +912,7 @@ public partial class MainWindow
         RenderFriends();
         Character.Cheer();
         MenuBuddy.Cheer();
-        ShowToast("\uE716", L.T("Đã gửi kết bạn"), L.T("Bên kia sẽ tự động nhận lời mời & hiện trong danh sách"), ms: 2600);
+        ShowToast("\uE716", L.T("Đã gửi lời mời kết bạn"), L.T("Đang tìm theo tên / mã / IP trong mạng LAN…"), ms: 2600);
     }
 
     private void FriendAddBox_KeyDown(object sender, KeyEventArgs e)
@@ -835,6 +993,7 @@ public partial class MainWindow
 
     private void StepFriendEmotionBar(double dt)
     {
+        if (_gazeTicks % 3 != 0) return;
         for (int i = 0; i < _friendEmotionPets.Count; i++)
         {
             var (pv, emo) = _friendEmotionPets[i];
@@ -843,7 +1002,7 @@ public partial class MainWindow
                 RenderFriendEmotions();
                 return;
             }
-            pv.Tick(dt);
+            pv.Tick(dt * 3);
             if (_gazeTicks % 45 == 0) pv.Emote(emo);
         }
     }

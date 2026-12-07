@@ -28,6 +28,7 @@ public sealed class PeerPacket
     public string Type { get; set; } = "";        // "presence" | "pair" | "pair_ack" | "sticker" | "ping_msg" | "code_sync"
     public string DeviceId { get; set; } = "";    // persistent per-machine ID so regenerating friend code keeps pairing alive
     public string TargetCode { get; set; } = "";  // specific friend code/DeviceId, "*" for direct IP pair, or "" for broadcast
+    public string TargetName { get; set; } = "";  // optional display-name target when pairing by name
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
     public string Pet { get; set; } = "owl";
@@ -70,8 +71,8 @@ public sealed class FriendPeerService : IDisposable
     public event Action? PresenceChanged;
     public event Action<PeerPresence, bool>? PairCompleted;                                  // (peer, isIncomingAutoAdded)
     public event Action<string, string, string, string, string, string>? StickerReceived;   // (fromName, fromPet, petModelJson, petImageB64, emoTag, label)
-    public event Action<string, string>? MessageReceived;                                    // (fromName, message)
-    public event Action<string, string, string>? FileReceived;               // (fromName, fileName, savedPath)
+    public event Action<string, string, string, string>? MessageReceived;                    // (deviceId, code, fromName, message)
+    public event Action<string, string, string, string, string>? FileReceived;               // (deviceId, code, fromName, fileName, savedPath)
 
     public FriendPeerService(Func<(string DeviceId, string Code, string Name, string Pet, string Activity, string LanUrl)> selfProvider)
     {
@@ -138,13 +139,14 @@ public sealed class FriendPeerService : IDisposable
 
     public IReadOnlyCollection<PeerPresence> AllPeers => _peers.Values.ToArray();
 
-    /// <summary>Initiates 1-sided pairing by Friend Code or IP; remote peer auto-adds us and replies with pair_ack.</summary>
-    public void RequestPair(string codeOrIp)
+    /// <summary>Initiates 1-sided pairing by Friend Name, Code, or IP; remote peer auto-adds us and replies with pair_ack.</summary>
+    public void RequestPair(string nameCodeOrIp)
     {
         var self = _selfProvider();
         if (string.IsNullOrWhiteSpace(self.Code)) return;
 
-        string cleaned = codeOrIp.Trim();
+        string cleaned = nameCodeOrIp.Trim();
+        if (string.IsNullOrEmpty(cleaned)) return;
         bool looksLikeIp = IPAddress.TryParse(cleaned.Split(':')[0], out var directIp);
 
         var pkt = new PeerPacket
@@ -152,6 +154,7 @@ public sealed class FriendPeerService : IDisposable
             Type = "pair",
             DeviceId = self.DeviceId,
             TargetCode = looksLikeIp ? "*" : cleaned.ToUpperInvariant(),
+            TargetName = looksLikeIp ? "" : cleaned,
             Code = self.Code,
             Name = self.Name,
             Pet = self.Pet,
@@ -165,7 +168,9 @@ public sealed class FriendPeerService : IDisposable
         }
         else
         {
-            var known = _peers.Values.FirstOrDefault(x => string.Equals(x.Code, pkt.TargetCode, StringComparison.OrdinalIgnoreCase));
+            var known = _peers.Values.FirstOrDefault(x =>
+                string.Equals(x.Code, pkt.TargetCode, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(x.Name, cleaned, StringComparison.OrdinalIgnoreCase));
             if (known != null && IPAddress.TryParse(known.RemoteIp, out var kip))
                 SendTo(pkt, new IPEndPoint(kip, Port));
             Broadcast(pkt);
@@ -330,7 +335,7 @@ public sealed class FriendPeerService : IDisposable
                 }
 
                 string senderName = !string.IsNullOrWhiteSpace(friend.Name) ? friend.Name : hdr.Name;
-                FileReceived?.Invoke(senderName, cleanName, savePath);
+                FileReceived?.Invoke(friend.DeviceId, friend.Code, senderName, cleanName, savePath);
             }
         }
         catch (Exception ex)
@@ -480,7 +485,8 @@ public sealed class FriendPeerService : IDisposable
 
                 bool isForMe = pkt.TargetCode == "*"
                     || (!string.IsNullOrEmpty(self.DeviceId) && string.Equals(pkt.TargetCode, self.DeviceId, StringComparison.OrdinalIgnoreCase))
-                    || string.Equals(pkt.TargetCode, self.Code, StringComparison.OrdinalIgnoreCase);
+                    || string.Equals(pkt.TargetCode, self.Code, StringComparison.OrdinalIgnoreCase)
+                    || (pkt.Type == "pair" && !string.IsNullOrWhiteSpace(pkt.TargetName) && string.Equals(pkt.TargetName.Trim(), self.Name.Trim(), StringComparison.OrdinalIgnoreCase));
 
                 if (pkt.Type is "presence" or "code_sync")
                 {
@@ -521,7 +527,7 @@ public sealed class FriendPeerService : IDisposable
                 {
                     var fr = FindAuthorizedFriend(pkt.DeviceId, pkt.Code, remoteIp);
                     if (fr != null)
-                        MessageReceived?.Invoke(peer.Name, pkt.Text);
+                        MessageReceived?.Invoke(fr.DeviceId, fr.Code, peer.Name, pkt.Text);
                 }
             }
             catch (OperationCanceledException) { break; }

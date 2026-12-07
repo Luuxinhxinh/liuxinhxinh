@@ -3937,6 +3937,8 @@ public partial class MainWindow : Window
                 return new Size(width, padY + page.DesiredSize.Height);
             }
             case Mode.Toast:
+                if (ToastPetWrap.Visibility == Visibility.Visible && ToastTextStack.Visibility != Visibility.Visible)
+                    return new Size(64, 46);
                 return new Size(Math.Clamp(ToastWidth(), 260, 420), 58);
             case Mode.Claude:
             {
@@ -4663,11 +4665,13 @@ public partial class MainWindow : Window
             ch.Tint = !string.IsNullOrEmpty(_settings.PetAccent)
                 ? (Services.Theme.Parse(_settings.PetAccent) ?? _albumColor)
                 : _albumColor;
-            ch.ScaleFactor = ch == PetOrbChar
-                ? Math.Clamp(PetSizeFactor / OrbSizeFactor, 0.65, 3.0)
-                : ch == MenuBuddy
-                    ? Math.Clamp(PetSizeFactor, 0.65, 1.60)
-                    : Math.Clamp(PetSizeFactor, 0.60, 3.60);
+            ch.ScaleFactor = (ch == ToastPet || ch == FriendBannerPet)
+                ? 1.0
+                : ch == PetOrbChar
+                    ? Math.Clamp(PetSizeFactor / OrbSizeFactor, 0.65, 3.0)
+                    : ch == MenuBuddy
+                        ? Math.Clamp(PetSizeFactor, 0.65, 1.60)
+                        : Math.Clamp(PetSizeFactor, 0.60, 3.60);
             ch.BounceFactor = _settings.PetMotion switch { "calm" => 0.55, "lively" => 1.45, _ => 1.0 };
             ch.Sketch = _settings.HandDrawn;
             ch.Tick(gazeDt);
@@ -4794,6 +4798,8 @@ public partial class MainWindow : Window
         _toastKept = kept;
         ToastPetWrap.Visibility = Visibility.Collapsed;
         ToastBadge.Visibility = Visibility.Visible;
+        ToastTextStack.Visibility = Visibility.Visible;
+        ToastView.Margin = new Thickness(12, 0, 18, 0);
         ToastIcon.Text = glyph;
         ToastTitle.Text = title;
         ToastText.Text = text ?? "";

@@ -585,12 +585,19 @@ public partial class MainWindow
                 ShadowHost.Clip = _shadowClipCached;
         }
 
-        if (!ReferenceEquals(FrostHost.Clip, g)) FrostHost.Clip = g;
-        if (!ReferenceEquals(PhotoHost.Clip, g)) PhotoHost.Clip = g;
-        if (!ReferenceEquals(Season.Clip, g)) Season.Clip = g;
-        if (!ReferenceEquals(AuraHost.Clip, g)) AuraHost.Clip = g;
-        if (!ReferenceEquals(IslandFx.Clip, g)) IslandFx.Clip = g;
-        if (!ReferenceEquals(AuraLine.Clip, g)) AuraLine.Clip = g;
+        Geometry? ClipIfVisible(FrameworkElement el) => el.Visibility == Visibility.Visible ? g : null;
+        var cFrost = ClipIfVisible(FrostHost);
+        var cPhoto = ClipIfVisible(PhotoHost);
+        var cSeason = ClipIfVisible(Season);
+        var cAura = ClipIfVisible(AuraHost);
+        var cFx = ClipIfVisible(IslandFx);
+        var cAuraLine = ClipIfVisible(AuraLine);
+        if (!ReferenceEquals(FrostHost.Clip, cFrost)) FrostHost.Clip = cFrost;
+        if (!ReferenceEquals(PhotoHost.Clip, cPhoto)) PhotoHost.Clip = cPhoto;
+        if (!ReferenceEquals(Season.Clip, cSeason)) Season.Clip = cSeason;
+        if (!ReferenceEquals(AuraHost.Clip, cAura)) AuraHost.Clip = cAura;
+        if (!ReferenceEquals(IslandFx.Clip, cFx)) IslandFx.Clip = cFx;
+        if (!ReferenceEquals(AuraLine.Clip, cAuraLine)) AuraLine.Clip = cAuraLine;
 
         Season.Outline = g;
         if (!morphing && Season.Kind == "liquid" && Season.IsVisible) Season.InvalidateVisual();   // its rim light is drawn along this outline
