@@ -47,10 +47,14 @@ public class PerfGuardrailTests
             {
                 failure = ex;
             }
+            finally
+            {
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+            }
         });
         t.SetApartmentState(ApartmentState.STA);
         t.Start();
-        t.Join();
+        Assert.True(t.Join(15000), "STA test thread timed out");
         if (failure != null) throw failure;
     }
 

@@ -547,10 +547,15 @@ public partial class MainWindow
     }
 
     /// <summary>Called whenever the outline changes: keep frost and aura glued to the shape.</summary>
+    private Geometry? _shadowClipSource;
+    private Geometry? _shadowClipCached;
+    private double _shadowClipW = -1, _shadowClipH = -1;
+
     private void ShapeChanged(Geometry g, double width)
     {
         bool morphing = _rendering && (!_w.IsSettled || !_h.IsSettled);
         bool orb = OrbGeometryActive;
+        double h = Math.Max(1, Island.Height);
 
         // During active size morph, skip expensive CombinedGeometry(Exclude) shadow mask.
         if (morphing)
@@ -558,16 +563,26 @@ public partial class MainWindow
             if (ShadowHost.Clip != null) ShadowHost.Clip = null;
             IslandShadowPath.Data = g;
             ShadowHost.Width = width;
-            ShadowHost.Height = Math.Max(1, Island.Height);
+            ShadowHost.Height = h;
         }
         else
         {
             IslandShadowPath.Data = g;
             ShadowHost.Width = width;
-            ShadowHost.Height = Math.Max(1, Island.Height);
-            var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-200, -200, width + 400, Island.Height + 400)), g);
-            outside.Freeze();
-            ShadowHost.Clip = outside;
+            ShadowHost.Height = h;
+            if (_shadowClipCached == null || !ReferenceEquals(_shadowClipSource, g) ||
+                Math.Abs(_shadowClipW - width) > 0.5 || Math.Abs(_shadowClipH - h) > 0.5)
+            {
+                var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-200, -200, width + 400, h + 400)), g);
+                var flat = outside.GetFlattenedPathGeometry(1.5, ToleranceType.Absolute);
+                flat.Freeze();
+                _shadowClipSource = g;
+                _shadowClipW = width;
+                _shadowClipH = h;
+                _shadowClipCached = flat;
+            }
+            if (!ReferenceEquals(ShadowHost.Clip, _shadowClipCached))
+                ShadowHost.Clip = _shadowClipCached;
         }
 
         if (!ReferenceEquals(FrostHost.Clip, g)) FrostHost.Clip = g;

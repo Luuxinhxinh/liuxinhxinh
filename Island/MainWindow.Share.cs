@@ -22,6 +22,7 @@ public partial class MainWindow
 
     private void InitShareTab()
     {
+        bool needStart = false;
         if (!_shareInitialized)
         {
             _shareInitialized = true;
@@ -39,18 +40,17 @@ public partial class MainWindow
                     catch { }
                 });
             });
-            _lanShare.Start();
-        }
-        else if (_lanShare.Running)
-        {
-            _lanShare.RefreshIp();
+            needStart = true;
         }
         RenderShareUi();
         _ = Task.Run(() =>
         {
+            if (needStart) _lanShare.Start();
+            else if (_lanShare.Running) _lanShare.RefreshIp();
             bool fwOk = LanShareService.IsFirewallRulePresent();
             Dispatcher.BeginInvoke(() =>
             {
+                RenderShareUi();
                 ShareFirewallButton.Visibility = fwOk ? Visibility.Collapsed : Visibility.Visible;
             });
         });

@@ -3647,7 +3647,10 @@ public partial class MainWindow : Window
         {
             CompositionTarget.Rendering -= OnRendering;
             _rendering = false;
+            _lastAnimStopTick = Environment.TickCount64;
             UpdateShape(false);
+            if (ShadowHost.Clip == null && IslandShape.Data != null)
+                ShapeChanged(IslandShape.Data, Island.Width);
             ShrinkWindowToPill();
             Dispatcher.InvokeAsync(CaptureFrost, System.Windows.Threading.DispatcherPriority.Background);
         }
@@ -3810,10 +3813,12 @@ public partial class MainWindow : Window
     private static extern bool SetProcessWorkingSetSize(IntPtr proc, nint min, nint max);
     private long _lastTrimAt;
 
+    private long _lastAnimStopTick;
+
     private void TrimWorkingSet(bool force = false)
     {
         long now = Environment.TickCount64;
-        if (!force && now - _lastTrimAt < 30_000) return;
+        if (!force && (IsAnimatingFast || now - _lastAnimStopTick < 1500 || now - _lastTrimAt < 30_000)) return;
         _lastTrimAt = now;
         try
         {
