@@ -394,7 +394,7 @@ public partial class MainWindow
             }
         });
 
-        _friendPeer.StickerReceived += (fromName, fromPet, emoTag, label) => Dispatcher.BeginInvoke(() =>
+        _friendPeer.StickerReceived += (fromName, fromPet, petModelJson, petImageB64, emoTag, label) => Dispatcher.BeginInvoke(() =>
         {
             var emo = emoTag switch
             {
@@ -404,12 +404,14 @@ public partial class MainWindow
                 "Angry" => Emotion.Angry,
                 "Surprised" => Emotion.Surprised,
                 "Cool" => Emotion.Cool,
+                "Dizzy" => Emotion.Dizzy,
                 _ => Emotion.Love,
             };
             Character.Emote(emo);
             MenuBuddy.Emote(emo);
             PetOrbChar.Emote(emo);
-            ShowFriendReactionNotice(fromName, string.IsNullOrWhiteSpace(fromPet) ? "owl" : fromPet, emo, label);
+            var (customModel, customBmp) = CustomPetStore.ImportCompactSnapshot(petModelJson, petImageB64);
+            ShowFriendReactionNotice(fromName, string.IsNullOrWhiteSpace(fromPet) ? "owl" : fromPet, customModel, customBmp, emo, label);
         });
 
         _friendPeer.MessageReceived += (fromName, text) => Dispatcher.BeginInvoke(() =>
@@ -432,7 +434,7 @@ public partial class MainWindow
         _friendPeer.Start();
     }
 
-    private void ShowFriendReactionNotice(string fromName, string fromPet, Emotion emo, string label)
+    private void ShowFriendReactionNotice(string fromName, string fromPet, CustomPetModel? customModel, System.Windows.Media.Imaging.BitmapSource? customBmp, Emotion emo, string label)
     {
         if (_mode == Mode.Claude || _hidden) return;
         string title = L.F("{0} thả {1}", fromName, label);
@@ -440,8 +442,11 @@ public partial class MainWindow
 
         if (_mode == Mode.Expanded && FriendReactionBanner != null)
         {
+            FriendBannerPet.PreviewCustomModel = customModel;
+            FriendBannerPet.PreviewCustomBitmap = customBmp;
             FriendBannerPet.Kind = fromPet;
             FriendBannerPet.Emote(emo);
+            FriendBannerPet.Tick(0.05);
             FriendBannerTitle.Text = title;
             FriendBannerSub.Text = sub;
             FriendReactionBanner.Visibility = Visibility.Visible;
@@ -460,15 +465,18 @@ public partial class MainWindow
             _toastKept = null;
             ToastBadge.Visibility = Visibility.Collapsed;
             ToastPetWrap.Visibility = Visibility.Visible;
+            ToastPet.PreviewCustomModel = customModel;
+            ToastPet.PreviewCustomBitmap = customBmp;
             ToastPet.Kind = fromPet;
             ToastPet.Emote(emo);
-            ToastPetScale.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1.45, 1.05, TimeSpan.FromMilliseconds(420))
+            ToastPet.Tick(0.05);
+            ToastPetScale.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1.55, 1.15, TimeSpan.FromMilliseconds(460))
             {
-                EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = 0.6, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+                EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = 0.65, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
             });
-            ToastPetScale.BeginAnimation(ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(1.45, 1.05, TimeSpan.FromMilliseconds(420))
+            ToastPetScale.BeginAnimation(ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(1.55, 1.15, TimeSpan.FromMilliseconds(460))
             {
-                EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = 0.6, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+                EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = 0.65, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
             });
             ToastTitle.Text = title;
             ToastText.Text = sub;
@@ -503,6 +511,7 @@ public partial class MainWindow
     {
         if (FriendMyCodeText == null) return;
         InitFriendsPeer();
+        RenderFriendEmotions();
         FriendMyCodeText.Text = _settings.FriendCode;
 
         string selfName = string.IsNullOrWhiteSpace(_settings.FriendNickname) ? Environment.UserName : _settings.FriendNickname;
@@ -753,6 +762,92 @@ public partial class MainWindow
         if (e.Key == Key.Enter) FriendAdd_Click(sender, e);
     }
 
+    private readonly List<(CharacterView Pet, Emotion Emo)> _friendEmotionPets = [];
+    private string _renderedEmotionPetKind = "";
+
+    private static readonly (Emotion Emo, string Tag, string Label, string BgHex, string BorderHex, string FgHex)[] FriendEmotionDefs =
+    [
+        (Emotion.Love,      "Love",      "Thương",    "#24FF5C8A", "#55FF5C8A", "#FFFFB3C9"),
+        (Emotion.Laugh,     "Laugh",     "Cười",      "#22FBBF24", "#50FBBF24", "#FFFDE68A"),
+        (Emotion.Surprised, "Surprised", "Ngạc nhiên", "#2238BDF8", "#5038BDF8", "#FFBAE6FD"),
+        (Emotion.Cool,      "Cool",      "Ngầu",      "#22A855F7", "#50A855F7", "#FFE9D5FF"),
+        (Emotion.Sad,       "Sad",       "Buồn",      "#2260A5FA", "#5060A5FA", "#FFBFDBFE"),
+        (Emotion.Angry,     "Angry",     "Dỗi",       "#22F97316", "#50F97316", "#FFFED7AA"),
+        (Emotion.Dizzy,     "Dizzy",     "Chóng mặt", "#22EC4899", "#50EC4899", "#FFFBCFE8"),
+    ];
+
+    private void RenderFriendEmotions()
+    {
+        if (FriendEmotionBar == null) return;
+        string petKind = _settings.Character == "none" ? "owl" : _settings.Character;
+        if (_renderedEmotionPetKind == petKind && _friendEmotionPets.Count == FriendEmotionDefs.Length) return;
+        _renderedEmotionPetKind = petKind;
+
+        FriendEmotionBar.Children.Clear();
+        _friendEmotionPets.Clear();
+        foreach (var def in FriendEmotionDefs)
+        {
+            var petView = new CharacterView
+            {
+                Kind = petKind,
+                Width = 28,
+                Height = 20,
+                Margin = new Thickness(0, 0, 5, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            petView.Emote(def.Emo);
+            petView.Tick(0.25);
+            _friendEmotionPets.Add((petView, def.Emo));
+
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(petView);
+            sp.Children.Add(new TextBlock
+            {
+                Text = L.T(def.Label),
+                FontSize = 11,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(def.FgHex)),
+            });
+
+            var btn = new Button
+            {
+                Style = (Style)FindResource("GhostPill"),
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(def.BgHex)),
+                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(def.BorderHex)),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, 3.5, 10, 3.5),
+                Margin = new Thickness(0, 0, 5, 5),
+                Tag = def.Tag,
+                Content = sp,
+            };
+            var capturedDef = def;
+            btn.Click += (_, _) =>
+            {
+                Character.Emote(capturedDef.Emo);
+                MenuBuddy.Emote(capturedDef.Emo);
+                PetOrbChar.Emote(capturedDef.Emo);
+                _friendPeer?.SendStickerToFriends(_settings.Friends, capturedDef.Tag, L.T(capturedDef.Label));
+                ShowToast("\uEB52", L.F("Đã gửi cảm xúc «{0}»", L.T(capturedDef.Label)), L.T("Pet của bạn vừa gửi biểu cảm qua đảo bạn!"));
+            };
+            FriendEmotionBar.Children.Add(btn);
+        }
+    }
+
+    private void StepFriendEmotionBar(double dt)
+    {
+        for (int i = 0; i < _friendEmotionPets.Count; i++)
+        {
+            var (pv, emo) = _friendEmotionPets[i];
+            if (pv.Kind != (_settings.Character == "none" ? "owl" : _settings.Character))
+            {
+                RenderFriendEmotions();
+                return;
+            }
+            pv.Tick(dt);
+            if (_gazeTicks % 45 == 0) pv.Emote(emo);
+        }
+    }
+
     private void FriendSticker_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button b || b.Tag is not string tag) return;
@@ -764,6 +859,7 @@ public partial class MainWindow
             "Angry" => Emotion.Angry,
             "Surprised" => Emotion.Surprised,
             "Cool" => Emotion.Cool,
+            "Dizzy" => Emotion.Dizzy,
             _ => Emotion.Love,
         };
         Character.Emote(emo);

@@ -90,6 +90,7 @@ public sealed partial class CharacterView : FrameworkElement
         while (e == Emotion.None || (which == null && e == _emote))
             e = (Emotion)_rng.Next(1, 8);
         _emote = e;
+        _emoNow = e;
         _emoteLeft = EmoteTime;
         Hop(e == Emotion.Surprised ? 1.2 : 0.6);
         _real += 0.0001;          // make sure the next tick redraws even in hand-drawn mode

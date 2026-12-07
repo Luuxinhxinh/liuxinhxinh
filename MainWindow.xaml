@@ -177,11 +177,11 @@
             <TextBlock x:Name="ToastIcon" FontFamily="{StaticResource IconFont}" FontSize="15"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
-          <Border x:Name="ToastPetWrap" Width="50" Height="50" Visibility="Collapsed" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+          <Border x:Name="ToastPetWrap" Width="62" Height="50" Visibility="Collapsed" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
             <Border.RenderTransform>
               <ScaleTransform x:Name="ToastPetScale" ScaleX="1" ScaleY="1"/>
             </Border.RenderTransform>
-            <v:CharacterView x:Name="ToastPet" Width="50" Height="50" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <v:CharacterView x:Name="ToastPet" Width="56" Height="46" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
             <TextBlock x:Name="ToastTitle" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -1394,17 +1394,11 @@
 
               <Border Style="{StaticResource Tile}" Padding="12,9" Margin="0,0,0,8">
                 <DockPanel>
-                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
                     <TextBlock Text="&#xEB52;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="#FFFF6B9D" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <TextBlock Text="Thả cảm xúc" Style="{StaticResource Caption}" FontSize="11.5" VerticalAlignment="Center"/>
                   </StackPanel>
-                  <WrapPanel VerticalAlignment="Center">
-                    <Button Style="{StaticResource GhostPill}" Background="#24FF5C8A" BorderBrush="#55FF5C8A" BorderThickness="1" Foreground="#FFFFB3C9" Content="❤️ Thương" Tag="Love" Padding="10,4.5" FontSize="11" Margin="0,0,6,0" Click="FriendSticker_Click"/>
-                    <Button Style="{StaticResource GhostPill}" Background="#22FBBF24" BorderBrush="#50FBBF24" BorderThickness="1" Foreground="#FFFDE68A" Content="😄 Cười" Tag="Laugh" Padding="10,4.5" FontSize="11" Margin="0,0,6,0" Click="FriendSticker_Click"/>
-                    <Button Style="{StaticResource GhostPill}" Background="#2238BDF8" BorderBrush="#5038BDF8" BorderThickness="1" Foreground="#FFBAE6FD" Content="😮 Ngạc nhiên" Tag="Surprised" Padding="10,4.5" FontSize="11" Margin="0,0,6,0" Click="FriendSticker_Click"/>
-                    <Button Style="{StaticResource GhostPill}" Background="#22A855F7" BorderBrush="#50A855F7" BorderThickness="1" Foreground="#FFE9D5FF" Content="😎 Ngầu" Tag="Cool" Padding="10,4.5" FontSize="11" Margin="0,0,6,0" Click="FriendSticker_Click"/>
-                    <Button Style="{StaticResource GhostPill}" Background="#22F97316" BorderBrush="#50F97316" BorderThickness="1" Foreground="#FFFED7AA" Content="😤 Dỗi" Tag="Angry" Padding="10,4.5" FontSize="11" Click="FriendSticker_Click"/>
-                  </WrapPanel>
+                  <WrapPanel x:Name="FriendEmotionBar" VerticalAlignment="Center"/>
                 </DockPanel>
               </Border>
 
@@ -1437,7 +1431,7 @@
               <Border x:Name="FriendReactionBanner" Style="{StaticResource Tile}" Padding="10,7" Margin="0,0,0,8" Visibility="Collapsed"
                       Background="#24192E" BorderBrush="#FF5C8A" BorderThickness="1">
                 <DockPanel>
-                  <v:CharacterView x:Name="FriendBannerPet" Width="46" Height="46" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <v:CharacterView x:Name="FriendBannerPet" Width="56" Height="48" VerticalAlignment="Center" Margin="0,0,10,0"/>
                   <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="FriendBannerTitle" FontSize="12.5" FontWeight="SemiBold"/>
                     <TextBlock x:Name="FriendBannerSub" Style="{StaticResource Muted}" FontSize="11"/>

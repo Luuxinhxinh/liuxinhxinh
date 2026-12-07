@@ -17,6 +17,8 @@ public sealed class PeerPresence
     public string Activity { get; set; } = "";
     public string LanUrl { get; set; } = "";
     public string RemoteIp { get; set; } = "";
+    public string PetModelJson { get; set; } = "";
+    public string PetImageB64 { get; set; } = "";
     public DateTime LastSeenUtc { get; set; } = DateTime.UtcNow;
     public bool IsOnline => (DateTime.UtcNow - LastSeenUtc).TotalSeconds < 14;
 }
@@ -33,6 +35,8 @@ public sealed class PeerPacket
     public string LanUrl { get; set; } = "";
     public string Emo { get; set; } = "";
     public string Text { get; set; } = "";
+    public string PetModelJson { get; set; } = "";
+    public string PetImageB64 { get; set; } = "";
 }
 
 internal sealed class FriendFileHeader
@@ -64,9 +68,9 @@ public sealed class FriendPeerService : IDisposable
     private Timer? _beaconTimer;
 
     public event Action? PresenceChanged;
-    public event Action<PeerPresence, bool>? PairCompleted;                  // (peer, isIncomingAutoAdded)
-    public event Action<string, string, string, string>? StickerReceived;    // (fromName, fromPet, emoTag, label)
-    public event Action<string, string>? MessageReceived;                    // (fromName, message)
+    public event Action<PeerPresence, bool>? PairCompleted;                                  // (peer, isIncomingAutoAdded)
+    public event Action<string, string, string, string, string, string>? StickerReceived;   // (fromName, fromPet, petModelJson, petImageB64, emoTag, label)
+    public event Action<string, string>? MessageReceived;                                    // (fromName, message)
     public event Action<string, string, string>? FileReceived;               // (fromName, fileName, savedPath)
 
     public FriendPeerService(Func<(string DeviceId, string Code, string Name, string Pet, string Activity, string LanUrl)> selfProvider)
@@ -191,6 +195,7 @@ public sealed class FriendPeerService : IDisposable
     public void SendStickerToFriends(IEnumerable<FriendEntry> friends, string emoTag, string label)
     {
         var self = _selfProvider();
+        var (petJson, petB64) = CustomPetStore.ExportCompactSnapshot(self.Pet);
         foreach (var f in friends)
         {
             var pkt = new PeerPacket
@@ -201,6 +206,8 @@ public sealed class FriendPeerService : IDisposable
                 Code = self.Code,
                 Name = self.Name,
                 Pet = self.Pet,
+                PetModelJson = petJson ?? "",
+                PetImageB64 = petB64 ?? "",
                 Emo = emoTag,
                 Text = label,
             };
@@ -459,6 +466,8 @@ public sealed class FriendPeerService : IDisposable
                         if (!string.IsNullOrWhiteSpace(pkt.Code)) existing.Code = pkt.Code;
                         if (!string.IsNullOrWhiteSpace(pkt.Name)) existing.Name = pkt.Name;
                         if (!string.IsNullOrWhiteSpace(pkt.Pet)) existing.Pet = pkt.Pet;
+                        if (!string.IsNullOrWhiteSpace(pkt.PetModelJson)) existing.PetModelJson = pkt.PetModelJson;
+                        if (!string.IsNullOrWhiteSpace(pkt.PetImageB64)) existing.PetImageB64 = pkt.PetImageB64;
                         if (pkt.Type is "presence" or "pair" or "pair_ack" or "code_sync") existing.Activity = pkt.Activity ?? "";
                         if (!string.IsNullOrWhiteSpace(pkt.LanUrl)) existing.LanUrl = pkt.LanUrl;
                         existing.RemoteIp = remoteIp;
@@ -506,7 +515,7 @@ public sealed class FriendPeerService : IDisposable
                 {
                     var fr = FindAuthorizedFriend(pkt.DeviceId, pkt.Code, remoteIp);
                     if (fr != null)
-                        StickerReceived?.Invoke(peer.Name, peer.Pet, pkt.Emo, pkt.Text);
+                        StickerReceived?.Invoke(peer.Name, peer.Pet, peer.PetModelJson, peer.PetImageB64, pkt.Emo, pkt.Text);
                 }
                 else if (pkt.Type == "ping_msg" && isForMe)
                 {

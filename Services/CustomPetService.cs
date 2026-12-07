@@ -703,4 +703,45 @@ public static class CustomPetStore
         rtb.Render(dv);
         return rtb;
     }
+
+    public static (string? ModelJson, string? PngBase64) ExportCompactSnapshot(string kind)
+    {
+        if (!IsCustomKind(kind)) return (null, null);
+        var model = Find(kind);
+        if (model == null) return (null, null);
+        var bmp = GetBitmap(model.ImageFile);
+        if (bmp == null) return (null, null);
+        try
+        {
+            double scale = Math.Min(1.0, 64.0 / Math.Max(1, Math.Max(bmp.PixelWidth, bmp.PixelHeight)));
+            BitmapSource scaled = scale < 0.99 ? new TransformedBitmap(bmp, new ScaleTransform(scale, scale)) : bmp;
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(scaled));
+            using var ms = new MemoryStream();
+            enc.Save(ms);
+            string json = System.Text.Json.JsonSerializer.Serialize(model);
+            return (json, Convert.ToBase64String(ms.ToArray()));
+        }
+        catch { return (null, null); }
+    }
+
+    public static (CustomPetModel? Model, BitmapSource? Bitmap) ImportCompactSnapshot(string? modelJson, string? pngBase64)
+    {
+        if (string.IsNullOrWhiteSpace(modelJson) || string.IsNullOrWhiteSpace(pngBase64)) return (null, null);
+        try
+        {
+            var model = System.Text.Json.JsonSerializer.Deserialize<CustomPetModel>(modelJson);
+            if (model == null) return (null, null);
+            byte[] bytes = Convert.FromBase64String(pngBase64);
+            using var ms = new MemoryStream(bytes);
+            var bi = new BitmapImage();
+            bi.BeginInit();
+            bi.CacheOption = BitmapCacheOption.OnLoad;
+            bi.StreamSource = ms;
+            bi.EndInit();
+            bi.Freeze();
+            return (model, bi);
+        }
+        catch { return (null, null); }
+    }
 }

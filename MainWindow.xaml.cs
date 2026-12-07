@@ -4680,6 +4680,12 @@ public partial class MainWindow : Window
         }
         DriveDetachedPetGaze(Drive, gazeDt, mood, musicDance);
         CheckPetWalkerState(gazeDt, cursor, mood, musicDance);
+        if (_mode == Mode.Toast && ToastPetWrap.Visibility == Visibility.Visible)
+            Drive(ToastPet, Views.CharacterMood.Idle, headphones: false);
+        if (_mode == Mode.Expanded && FriendReactionBanner.Visibility == Visibility.Visible)
+            Drive(FriendBannerPet, Views.CharacterMood.Idle, headphones: false);
+        if (_mode == Mode.Expanded && TabFriends.IsChecked == true)
+            StepFriendEmotionBar(gazeDt);
         // the Claude Code buddy on the chat window
         bool buddy = petOn && _settings.Character == "clawd" && _mode == Mode.Expanded && TabChat.IsChecked == true;
         var buddyVis = buddy ? Visibility.Visible : Visibility.Collapsed;
