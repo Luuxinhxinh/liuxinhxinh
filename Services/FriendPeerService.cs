@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -9,6 +10,7 @@ namespace DynamicIsland.Services;
 
 public sealed class PeerPresence
 {
+    public string DeviceId { get; set; } = "";
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
     public string Pet { get; set; } = "owl";
@@ -21,8 +23,9 @@ public sealed class PeerPresence
 
 public sealed class PeerPacket
 {
-    public string Type { get; set; } = "";        // "presence" | "pair" | "pair_ack" | "sticker" | "ping_msg" | "unpair"
-    public string TargetCode { get; set; } = "";  // specific friend code, "*" for direct IP pair, or "" for broadcast
+    public string Type { get; set; } = "";        // "presence" | "pair" | "pair_ack" | "sticker" | "ping_msg" | "code_sync"
+    public string DeviceId { get; set; } = "";    // persistent per-machine ID so regenerating friend code keeps pairing alive
+    public string TargetCode { get; set; } = "";  // specific friend code/DeviceId, "*" for direct IP pair, or "" for broadcast
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
     public string Pet { get; set; } = "owl";
@@ -32,28 +35,41 @@ public sealed class PeerPacket
     public string Text { get; set; } = "";
 }
 
+internal sealed class FriendFileHeader
+{
+    public string DeviceId { get; set; } = "";
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public long Size { get; set; }
+}
+
 /// <summary>
-/// Lightweight zero-server 2-way LAN peer service for Friends (UDP port 47893):
-/// - Real-time online/offline & live activity sync (music track / active app / pet avatar)
-/// - 1-way code entry automatically pairs BOTH machines ("nhập mã 1 phía, tự hiện danh sách cả 2 bên")
-/// - Instant 2-way Pet Stickers & quick Island Ping messages
+/// Lightweight zero-server 2-way LAN peer service for Friends (UDP port 47893 + direct TCP file transfer port 47894):
+/// - Persistent DeviceId pairing: survives app restarts and friend-code regeneration
+/// - Real-time online/offline &amp; live activity sync
+/// - Direct P2P file transfer inside Friends UI (no Share tab redirect)
+/// - Instant 2-way Pet Reactions (sender's pet + emotion) &amp; quick Island messages
 /// </summary>
 public sealed class FriendPeerService : IDisposable
 {
     public const int Port = 47893;
+    public const int FilePort = 47894;
 
-    private readonly Func<(string Code, string Name, string Pet, string Activity, string LanUrl)> _selfProvider;
+    private readonly Func<(string DeviceId, string Code, string Name, string Pet, string Activity, string LanUrl)> _selfProvider;
     private readonly ConcurrentDictionary<string, PeerPresence> _peers = new(StringComparer.OrdinalIgnoreCase);
     private UdpClient? _udp;
+    private TcpListener? _fileServer;
     private CancellationTokenSource? _cts;
     private Timer? _beaconTimer;
 
     public event Action? PresenceChanged;
-    public event Action<PeerPresence, bool>? PairCompleted; // (peer, isIncomingAutoAdded)
-    public event Action<string, string, string>? StickerReceived; // (fromName, emoTag, label)
-    public event Action<string, string>? MessageReceived; // (fromName, message)
+    public event Action<PeerPresence, bool>? PairCompleted;                  // (peer, isIncomingAutoAdded)
+    public event Action<string, string, string, string>? StickerReceived;    // (fromName, fromPet, emoTag, label)
+    public event Action<string, string>? MessageReceived;                    // (fromName, message)
+    public event Action<string, string, string>? FileReceived;               // (fromName, fileName, savedPath)
 
-    public FriendPeerService(Func<(string Code, string Name, string Pet, string Activity, string LanUrl)> selfProvider)
+    public FriendPeerService(Func<(string DeviceId, string Code, string Name, string Pet, string Activity, string LanUrl)> selfProvider)
     {
         _selfProvider = selfProvider;
     }
@@ -71,6 +87,7 @@ public sealed class FriendPeerService : IDisposable
             _udp = new UdpClient { Client = sock, EnableBroadcast = true };
             _cts = new CancellationTokenSource();
             _ = ReceiveLoopAsync(_cts.Token);
+            StartFileServer(_cts.Token);
             _beaconTimer = new Timer(_ => SendPresenceAndSync(), null, 300, 3500);
         }
         catch (Exception ex)
@@ -79,14 +96,41 @@ public sealed class FriendPeerService : IDisposable
         }
     }
 
-    public PeerPresence? GetPresence(string code, string? fallbackIp = null)
+    private void StartFileServer(CancellationToken ct)
     {
-        if (!string.IsNullOrWhiteSpace(code) && _peers.TryGetValue(code.Trim(), out var p))
-            return p;
-        if (!string.IsNullOrWhiteSpace(fallbackIp))
-            return _peers.Values.FirstOrDefault(x => string.Equals(x.RemoteIp, fallbackIp, StringComparison.OrdinalIgnoreCase));
+        try
+        {
+            _fileServer = new TcpListener(IPAddress.Any, FilePort);
+            _fileServer.Start();
+            _ = AcceptFilesLoopAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("friend file server: " + ex.Message);
+        }
+    }
+
+    private static string PeerKey(string? deviceId, string? code, string? ip) =>
+        !string.IsNullOrWhiteSpace(deviceId) ? deviceId.Trim()
+        : !string.IsNullOrWhiteSpace(code) ? code.Trim()
+        : (ip ?? "");
+
+    public PeerPresence? GetPresence(FriendEntry friend)
+    {
+        if (!string.IsNullOrWhiteSpace(friend.DeviceId) && _peers.TryGetValue(friend.DeviceId, out var byId))
+            return byId;
+        if (!string.IsNullOrWhiteSpace(friend.Code))
+        {
+            var byCode = _peers.Values.FirstOrDefault(x => string.Equals(x.Code, friend.Code, StringComparison.OrdinalIgnoreCase));
+            if (byCode != null) return byCode;
+        }
+        if (!string.IsNullOrWhiteSpace(friend.LastIp))
+            return _peers.Values.FirstOrDefault(x => string.Equals(x.RemoteIp, friend.LastIp, StringComparison.OrdinalIgnoreCase));
         return null;
     }
+
+    public PeerPresence? GetPresence(string code, string? fallbackIp = null) =>
+        GetPresence(new FriendEntry { Code = code, LastIp = fallbackIp ?? "" });
 
     public IReadOnlyCollection<PeerPresence> AllPeers => _peers.Values.ToArray();
 
@@ -102,6 +146,7 @@ public sealed class FriendPeerService : IDisposable
         var pkt = new PeerPacket
         {
             Type = "pair",
+            DeviceId = self.DeviceId,
             TargetCode = looksLikeIp ? "*" : cleaned.ToUpperInvariant(),
             Code = self.Code,
             Name = self.Name,
@@ -116,10 +161,31 @@ public sealed class FriendPeerService : IDisposable
         }
         else
         {
-            if (_peers.TryGetValue(pkt.TargetCode, out var known) && IPAddress.TryParse(known.RemoteIp, out var kip))
+            var known = _peers.Values.FirstOrDefault(x => string.Equals(x.Code, pkt.TargetCode, StringComparison.OrdinalIgnoreCase));
+            if (known != null && IPAddress.TryParse(known.RemoteIp, out var kip))
                 SendTo(pkt, new IPEndPoint(kip, Port));
             Broadcast(pkt);
         }
+    }
+
+    /// <summary>Broadcasts &amp; directly notifies paired friends when our FriendCode changes so connections stay intact.</summary>
+    public void NotifyCodeChanged()
+    {
+        var self = _selfProvider();
+        if (string.IsNullOrWhiteSpace(self.Code)) return;
+        var pkt = new PeerPacket
+        {
+            Type = "code_sync",
+            DeviceId = self.DeviceId,
+            Code = self.Code,
+            Name = self.Name,
+            Pet = self.Pet,
+            Activity = self.Activity,
+            LanUrl = self.LanUrl,
+        };
+        foreach (var f in Settings.Current.Friends.ToArray())
+            SendToFriend(f, pkt);
+        Broadcast(pkt);
     }
 
     public void SendStickerToFriends(IEnumerable<FriendEntry> friends, string emoTag, string label)
@@ -130,7 +196,8 @@ public sealed class FriendPeerService : IDisposable
             var pkt = new PeerPacket
             {
                 Type = "sticker",
-                TargetCode = f.Code,
+                DeviceId = self.DeviceId,
+                TargetCode = !string.IsNullOrEmpty(f.DeviceId) ? f.DeviceId : f.Code,
                 Code = self.Code,
                 Name = self.Name,
                 Pet = self.Pet,
@@ -147,7 +214,8 @@ public sealed class FriendPeerService : IDisposable
         var pkt = new PeerPacket
         {
             Type = "ping_msg",
-            TargetCode = friend.Code,
+            DeviceId = self.DeviceId,
+            TargetCode = !string.IsNullOrEmpty(friend.DeviceId) ? friend.DeviceId : friend.Code,
             Code = self.Code,
             Name = self.Name,
             Pet = self.Pet,
@@ -156,9 +224,143 @@ public sealed class FriendPeerService : IDisposable
         SendToFriend(friend, pkt);
     }
 
+    public async Task<(bool Ok, string Error)> SendFileToFriendAsync(FriendEntry friend, string filePath)
+    {
+        var p = GetPresence(friend);
+        string? ipStr = !string.IsNullOrWhiteSpace(p?.RemoteIp) ? p.RemoteIp : friend.LastIp;
+        if (string.IsNullOrWhiteSpace(ipStr) || !IPAddress.TryParse(ipStr, out var ip))
+            return (false, "Bạn bè đang ngoại tuyến hoặc chưa rõ địa chỉ IP");
+
+        try
+        {
+            var self = _selfProvider();
+            var fi = new FileInfo(filePath);
+            if (!fi.Exists) return (false, "Không tìm thấy file");
+
+            using var tcp = new TcpClient();
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            await tcp.ConnectAsync(ip, FilePort, cts.Token).ConfigureAwait(false);
+
+            await using var stream = tcp.GetStream();
+            var hdrJson = JsonSerializer.Serialize(new FriendFileHeader
+            {
+                DeviceId = self.DeviceId,
+                Code = self.Code,
+                Name = self.Name,
+                FileName = fi.Name,
+                Size = fi.Length,
+            });
+            byte[] hdrBytes = Encoding.UTF8.GetBytes(hdrJson);
+            byte[] lenPrefix = BitConverter.GetBytes(IPAddress.HostToNetworkOrder(hdrBytes.Length));
+            await stream.WriteAsync(lenPrefix).ConfigureAwait(false);
+            await stream.WriteAsync(hdrBytes).ConfigureAwait(false);
+
+            await using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true);
+            await fs.CopyToAsync(stream, 65536).ConfigureAwait(false);
+            await stream.FlushAsync().ConfigureAwait(false);
+            return (true, "");
+        }
+        catch (Exception ex)
+        {
+            Log.Write("friend send file: " + ex.Message);
+            return (false, ex.Message);
+        }
+    }
+
+    private async Task AcceptFilesLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested && _fileServer != null)
+        {
+            try
+            {
+                var client = await _fileServer.AcceptTcpClientAsync(ct).ConfigureAwait(false);
+                _ = HandleIncomingFileAsync(client, ct);
+            }
+            catch (OperationCanceledException) { break; }
+            catch { await Task.Delay(300, ct).ConfigureAwait(false); }
+        }
+    }
+
+    private async Task HandleIncomingFileAsync(TcpClient client, CancellationToken ct)
+    {
+        try
+        {
+            using (client)
+            await using (var stream = client.GetStream())
+            {
+                var lenBuf = new byte[4];
+                if (!await ReadExactAsync(stream, lenBuf, ct).ConfigureAwait(false)) return;
+                int hdrLen = IPAddress.NetworkToHostOrder(BitConverter.ToInt32(lenBuf, 0));
+                if (hdrLen <= 0 || hdrLen > 16384) return;
+
+                var hdrBuf = new byte[hdrLen];
+                if (!await ReadExactAsync(stream, hdrBuf, ct).ConfigureAwait(false)) return;
+                var hdr = JsonSerializer.Deserialize<FriendFileHeader>(Encoding.UTF8.GetString(hdrBuf));
+                if (hdr == null || string.IsNullOrWhiteSpace(hdr.FileName) || hdr.Size < 0) return;
+
+                string remoteIp = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "";
+                var friend = FindAuthorizedFriend(hdr.DeviceId, hdr.Code, remoteIp);
+                if (friend == null) return;
+
+                string saveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "liuxinh");
+                Directory.CreateDirectory(saveDir);
+                string cleanName = Path.GetFileName(hdr.FileName);
+                if (string.IsNullOrWhiteSpace(cleanName)) cleanName = "file";
+                string savePath = UniquePath(Path.Combine(saveDir, cleanName));
+
+                await using (var fs = new FileStream(savePath, FileMode.Create, FileAccess.Write, FileShare.None, 65536, useAsync: true))
+                {
+                    var buf = new byte[65536];
+                    long remaining = hdr.Size;
+                    while (remaining > 0)
+                    {
+                        int toRead = (int)Math.Min(buf.Length, remaining);
+                        int read = await stream.ReadAsync(buf.AsMemory(0, toRead), ct).ConfigureAwait(false);
+                        if (read <= 0) break;
+                        await fs.WriteAsync(buf.AsMemory(0, read), ct).ConfigureAwait(false);
+                        remaining -= read;
+                    }
+                }
+
+                string senderName = !string.IsNullOrWhiteSpace(friend.Name) ? friend.Name : hdr.Name;
+                FileReceived?.Invoke(senderName, cleanName, savePath);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Write("friend recv file: " + ex.Message);
+        }
+    }
+
+    private static async Task<bool> ReadExactAsync(Stream s, byte[] buf, CancellationToken ct)
+    {
+        int offset = 0;
+        while (offset < buf.Length)
+        {
+            int n = await s.ReadAsync(buf.AsMemory(offset, buf.Length - offset), ct).ConfigureAwait(false);
+            if (n <= 0) return false;
+            offset += n;
+        }
+        return true;
+    }
+
+    private static string UniquePath(string path)
+    {
+        if (!File.Exists(path)) return path;
+        string dir = Path.GetDirectoryName(path) ?? "";
+        string stem = Path.GetFileNameWithoutExtension(path);
+        string ext = Path.GetExtension(path);
+        for (int i = 1; i < 1000; i++)
+        {
+            string candidate = Path.Combine(dir, $"{stem} ({i}){ext}");
+            if (!File.Exists(candidate)) return candidate;
+        }
+        return Path.Combine(dir, $"{stem}_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}{ext}");
+    }
+
     private void SendToFriend(FriendEntry f, PeerPacket pkt)
     {
-        var p = GetPresence(f.Code, f.LastIp);
+        var p = GetPresence(f);
         if (p != null && IPAddress.TryParse(p.RemoteIp, out var ip))
         {
             SendTo(pkt, new IPEndPoint(ip, Port));
@@ -182,6 +384,7 @@ public sealed class FriendPeerService : IDisposable
             var beacon = new PeerPacket
             {
                 Type = "presence",
+                DeviceId = self.DeviceId,
                 Code = self.Code,
                 Name = self.Name,
                 Pet = self.Pet,
@@ -190,18 +393,17 @@ public sealed class FriendPeerService : IDisposable
             };
             Broadcast(beacon);
 
-            // Also directly ping known friend IPs & auto-complete any pending 1-way code adds!
             foreach (var f in Settings.Current.Friends.ToArray())
             {
                 if (!string.IsNullOrEmpty(f.LastIp) && IPAddress.TryParse(f.LastIp, out var fip))
                     SendTo(beacon, new IPEndPoint(fip, Port));
 
-                // If we added a friend by code while they were offline, as soon as we see them or periodically sync, ensure mutual 2-way link:
                 if (!string.IsNullOrEmpty(f.Code) && f.Code != "LAN" && string.IsNullOrEmpty(f.LastIp))
                 {
                     var syncPkt = new PeerPacket
                     {
                         Type = "pair",
+                        DeviceId = self.DeviceId,
                         TargetCode = f.Code,
                         Code = self.Code,
                         Name = self.Name,
@@ -225,20 +427,24 @@ public sealed class FriendPeerService : IDisposable
                 var res = await _udp.ReceiveAsync(ct);
                 var json = Encoding.UTF8.GetString(res.Buffer);
                 var pkt = JsonSerializer.Deserialize<PeerPacket>(json);
-                if (pkt == null || string.IsNullOrWhiteSpace(pkt.Code)) continue;
+                if (pkt == null || (string.IsNullOrWhiteSpace(pkt.Code) && string.IsNullOrWhiteSpace(pkt.DeviceId))) continue;
 
                 var self = _selfProvider();
-                if (string.Equals(pkt.Code, self.Code, StringComparison.OrdinalIgnoreCase))
+                if ((!string.IsNullOrEmpty(self.DeviceId) && string.Equals(pkt.DeviceId, self.DeviceId, StringComparison.OrdinalIgnoreCase)) ||
+                    string.Equals(pkt.Code, self.Code, StringComparison.OrdinalIgnoreCase))
                     continue; // ignore our own broadcasts
 
                 string remoteIp = res.RemoteEndPoint.Address.ToString();
-                bool wasOnline = _peers.TryGetValue(pkt.Code, out var prev) && prev.IsOnline;
+                string key = PeerKey(pkt.DeviceId, pkt.Code, remoteIp);
+                bool wasOnline = _peers.TryGetValue(key, out var prev) && prev.IsOnline;
                 string prevAct = prev?.Activity ?? "";
+                string prevCode = prev?.Code ?? "";
 
                 var peer = _peers.AddOrUpdate(
-                    pkt.Code,
+                    key,
                     _ => new PeerPresence
                     {
+                        DeviceId = pkt.DeviceId ?? "",
                         Code = pkt.Code,
                         Name = string.IsNullOrWhiteSpace(pkt.Name) ? pkt.Code : pkt.Name,
                         Pet = string.IsNullOrWhiteSpace(pkt.Pet) ? "owl" : pkt.Pet,
@@ -249,31 +455,37 @@ public sealed class FriendPeerService : IDisposable
                     },
                     (_, existing) =>
                     {
+                        if (!string.IsNullOrWhiteSpace(pkt.DeviceId)) existing.DeviceId = pkt.DeviceId;
+                        if (!string.IsNullOrWhiteSpace(pkt.Code)) existing.Code = pkt.Code;
                         if (!string.IsNullOrWhiteSpace(pkt.Name)) existing.Name = pkt.Name;
                         if (!string.IsNullOrWhiteSpace(pkt.Pet)) existing.Pet = pkt.Pet;
-                        if (pkt.Type is "presence" or "pair" or "pair_ack") existing.Activity = pkt.Activity ?? "";
+                        if (pkt.Type is "presence" or "pair" or "pair_ack" or "code_sync") existing.Activity = pkt.Activity ?? "";
                         if (!string.IsNullOrWhiteSpace(pkt.LanUrl)) existing.LanUrl = pkt.LanUrl;
                         existing.RemoteIp = remoteIp;
                         existing.LastSeenUtc = DateTime.UtcNow;
                         return existing;
                     });
 
-                // Keep existing friend metadata synced
+                // Keep existing friend metadata (including updated Code after regeneration) synced via persistent DeviceId
                 SyncExistingFriendMetadata(peer);
 
-                if (pkt.Type == "presence")
+                bool isForMe = pkt.TargetCode == "*"
+                    || (!string.IsNullOrEmpty(self.DeviceId) && string.Equals(pkt.TargetCode, self.DeviceId, StringComparison.OrdinalIgnoreCase))
+                    || string.Equals(pkt.TargetCode, self.Code, StringComparison.OrdinalIgnoreCase);
+
+                if (pkt.Type is "presence" or "code_sync")
                 {
-                    if (!wasOnline || prevAct != peer.Activity)
+                    if (!wasOnline || prevAct != peer.Activity || prevCode != peer.Code)
                         PresenceChanged?.Invoke();
                 }
-                else if (pkt.Type == "pair" &&
-                         (pkt.TargetCode == "*" || string.Equals(pkt.TargetCode, self.Code, StringComparison.OrdinalIgnoreCase)))
+                else if (pkt.Type == "pair" && isForMe)
                 {
                     bool newlyAdded = EnsureMutualFriendSaved(peer);
                     var ack = new PeerPacket
                     {
                         Type = "pair_ack",
-                        TargetCode = pkt.Code,
+                        DeviceId = self.DeviceId,
+                        TargetCode = !string.IsNullOrEmpty(pkt.DeviceId) ? pkt.DeviceId : pkt.Code,
                         Code = self.Code,
                         Name = self.Name,
                         Pet = self.Pet,
@@ -284,23 +496,22 @@ public sealed class FriendPeerService : IDisposable
                     PairCompleted?.Invoke(peer, newlyAdded);
                     PresenceChanged?.Invoke();
                 }
-                else if (pkt.Type == "pair_ack" &&
-                         string.Equals(pkt.TargetCode, self.Code, StringComparison.OrdinalIgnoreCase))
+                else if (pkt.Type == "pair_ack" && isForMe)
                 {
                     EnsureMutualFriendSaved(peer);
                     PairCompleted?.Invoke(peer, false);
                     PresenceChanged?.Invoke();
                 }
-                else if (pkt.Type == "sticker" &&
-                         string.Equals(pkt.TargetCode, self.Code, StringComparison.OrdinalIgnoreCase))
+                else if (pkt.Type == "sticker" && isForMe)
                 {
-                    if (Settings.Current.Friends.Any(f => string.Equals(f.Code, pkt.Code, StringComparison.OrdinalIgnoreCase)))
-                        StickerReceived?.Invoke(peer.Name, pkt.Emo, pkt.Text);
+                    var fr = FindAuthorizedFriend(pkt.DeviceId, pkt.Code, remoteIp);
+                    if (fr != null)
+                        StickerReceived?.Invoke(peer.Name, peer.Pet, pkt.Emo, pkt.Text);
                 }
-                else if (pkt.Type == "ping_msg" &&
-                         string.Equals(pkt.TargetCode, self.Code, StringComparison.OrdinalIgnoreCase))
+                else if (pkt.Type == "ping_msg" && isForMe)
                 {
-                    if (Settings.Current.Friends.Any(f => string.Equals(f.Code, pkt.Code, StringComparison.OrdinalIgnoreCase)))
+                    var fr = FindAuthorizedFriend(pkt.DeviceId, pkt.Code, remoteIp);
+                    if (fr != null)
                         MessageReceived?.Invoke(peer.Name, pkt.Text);
                 }
             }
@@ -309,16 +520,36 @@ public sealed class FriendPeerService : IDisposable
         }
     }
 
+    private static FriendEntry? FindAuthorizedFriend(string? deviceId, string? code, string? remoteIp)
+    {
+        var friends = Settings.Current.Friends;
+        if (!string.IsNullOrWhiteSpace(deviceId))
+        {
+            var byId = friends.FirstOrDefault(f => string.Equals(f.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
+            if (byId != null) return byId;
+        }
+        if (!string.IsNullOrWhiteSpace(code))
+        {
+            var byCode = friends.FirstOrDefault(f => string.Equals(f.Code, code, StringComparison.OrdinalIgnoreCase));
+            if (byCode != null) return byCode;
+        }
+        if (!string.IsNullOrWhiteSpace(remoteIp))
+        {
+            var byIp = friends.FirstOrDefault(f => string.Equals(f.LastIp, remoteIp, StringComparison.OrdinalIgnoreCase));
+            if (byIp != null) return byIp;
+        }
+        return null;
+    }
+
     private static void SyncExistingFriendMetadata(PeerPresence peer)
     {
         var s = Settings.Current;
-        var match = s.Friends.FirstOrDefault(f =>
-            string.Equals(f.Code, peer.Code, StringComparison.OrdinalIgnoreCase) ||
-            (f.Code == "LAN" && string.Equals(f.LastIp, peer.RemoteIp, StringComparison.OrdinalIgnoreCase)));
+        var match = FindAuthorizedFriend(peer.DeviceId, peer.Code, peer.RemoteIp);
         if (match == null) return;
 
         bool changed = false;
-        if (match.Code == "LAN") { match.Code = peer.Code; changed = true; }
+        if (!string.IsNullOrWhiteSpace(peer.DeviceId) && match.DeviceId != peer.DeviceId) { match.DeviceId = peer.DeviceId; changed = true; }
+        if (!string.IsNullOrWhiteSpace(peer.Code) && match.Code != peer.Code) { match.Code = peer.Code; changed = true; }
         if (!string.IsNullOrWhiteSpace(peer.Name) && match.Name != peer.Name) { match.Name = peer.Name; changed = true; }
         if (!string.IsNullOrWhiteSpace(peer.LanUrl) && match.LanUrl != peer.LanUrl) { match.LanUrl = peer.LanUrl; changed = true; }
         if (!string.IsNullOrWhiteSpace(peer.Pet) && match.Pet != peer.Pet) { match.Pet = peer.Pet; changed = true; }
@@ -329,13 +560,12 @@ public sealed class FriendPeerService : IDisposable
     private static bool EnsureMutualFriendSaved(PeerPresence peer)
     {
         var s = Settings.Current;
-        var existing = s.Friends.FirstOrDefault(f =>
-            string.Equals(f.Code, peer.Code, StringComparison.OrdinalIgnoreCase) ||
-            (!string.IsNullOrEmpty(f.LastIp) && string.Equals(f.LastIp, peer.RemoteIp, StringComparison.OrdinalIgnoreCase)));
+        var existing = FindAuthorizedFriend(peer.DeviceId, peer.Code, peer.RemoteIp);
 
         if (existing != null)
         {
-            existing.Code = peer.Code;
+            if (!string.IsNullOrWhiteSpace(peer.DeviceId)) existing.DeviceId = peer.DeviceId;
+            if (!string.IsNullOrWhiteSpace(peer.Code)) existing.Code = peer.Code;
             if (!string.IsNullOrWhiteSpace(peer.Name)) existing.Name = peer.Name;
             if (!string.IsNullOrWhiteSpace(peer.LanUrl)) existing.LanUrl = peer.LanUrl;
             if (!string.IsNullOrWhiteSpace(peer.Pet)) existing.Pet = peer.Pet;
@@ -347,6 +577,7 @@ public sealed class FriendPeerService : IDisposable
         if (s.Friends.Count >= 20) return false;
         s.Friends.Insert(0, new FriendEntry
         {
+            DeviceId = peer.DeviceId,
             Code = peer.Code,
             Name = string.IsNullOrWhiteSpace(peer.Name) ? $"Bạn {peer.Code}" : peer.Name,
             LanUrl = peer.LanUrl,
@@ -403,7 +634,9 @@ public sealed class FriendPeerService : IDisposable
     {
         try { _beaconTimer?.Dispose(); } catch { }
         try { _cts?.Cancel(); } catch { }
+        try { _fileServer?.Stop(); } catch { }
         try { _udp?.Close(); _udp?.Dispose(); } catch { }
+        _fileServer = null;
         _udp = null;
     }
 }

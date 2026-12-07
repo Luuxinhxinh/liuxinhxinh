@@ -25,6 +25,7 @@ public sealed class BookmarkItem
 
 public sealed class FriendEntry
 {
+    public string DeviceId { get; set; } = "";
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
     public string LanUrl { get; set; } = "";
@@ -155,6 +156,7 @@ public sealed class Settings
     /// <summary>Folders for Notes.</summary>
     public List<string> NoteFolders { get; set; } = ["Chung"];
     /// <summary>Friends (LAN / code pairing).</summary>
+    public string FriendDeviceId { get; set; } = "";
     public string FriendCode { get; set; } = "";
     public string FriendNickname { get; set; } = "";
     public List<FriendEntry> Friends { get; set; } = [];

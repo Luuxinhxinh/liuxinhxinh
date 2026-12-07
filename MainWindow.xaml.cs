@@ -172,6 +172,7 @@ public partial class MainWindow : Window
         Safely("recording", InitRecording);
         Safely("water", UpdateWaterReminderTimer);
         Safely("extras", InitExtras);
+        Safely("friends", InitFriendsPeer);
 
         OnTick();
         _tick.Start();
@@ -4785,6 +4786,8 @@ public partial class MainWindow : Window
             return;
         }
         _toastKept = kept;
+        ToastPetWrap.Visibility = Visibility.Collapsed;
+        ToastBadge.Visibility = Visibility.Visible;
         ToastIcon.Text = glyph;
         ToastTitle.Text = title;
         ToastText.Text = text ?? "";

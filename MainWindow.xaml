@@ -177,6 +177,12 @@
             <TextBlock x:Name="ToastIcon" FontFamily="{StaticResource IconFont}" FontSize="15"
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
+          <Border x:Name="ToastPetWrap" Width="50" Height="50" Visibility="Collapsed" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+            <Border.RenderTransform>
+              <ScaleTransform x:Name="ToastPetScale" ScaleX="1" ScaleY="1"/>
+            </Border.RenderTransform>
+            <v:CharacterView x:Name="ToastPet" Width="50" Height="50" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
           <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
             <TextBlock x:Name="ToastTitle" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
             <TextBlock x:Name="ToastText" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
@@ -1386,16 +1392,56 @@
                 </Border>
               </Grid>
 
-              <Border Style="{StaticResource Tile}" Padding="12,7" Margin="0,0,0,8">
+              <Border Style="{StaticResource Tile}" Padding="12,9" Margin="0,0,0,8">
                 <DockPanel>
-                  <TextBlock Text="Thả cảm xúc qua đảo bạn" Style="{StaticResource Caption}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="&#xEB52;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="#FFFF6B9D" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock Text="Thả cảm xúc" Style="{StaticResource Caption}" FontSize="11.5" VerticalAlignment="Center"/>
+                  </StackPanel>
                   <WrapPanel VerticalAlignment="Center">
-                    <Button Style="{StaticResource GhostPill}" Content="😍 Thương" Tag="Love" Padding="9,3.5" FontSize="11" Margin="0,0,5,0" Click="FriendSticker_Click"/>
-                    <Button Style="{StaticResource GhostPill}" Content="😄 Cười" Tag="Laugh" Padding="9,3.5" FontSize="11" Margin="0,0,5,0" Click="FriendSticker_Click"/>
-                    <Button Style="{StaticResource GhostPill}" Content="😮 Ngạc nhiên" Tag="Surprised" Padding="9,3.5" FontSize="11" Margin="0,0,5,0" Click="FriendSticker_Click"/>
-                    <Button Style="{StaticResource GhostPill}" Content="😎 Ngầu" Tag="Cool" Padding="9,3.5" FontSize="11" Margin="0,0,5,0" Click="FriendSticker_Click"/>
-                    <Button Style="{StaticResource GhostPill}" Content="😤 Dỗi" Tag="Angry" Padding="9,3.5" FontSize="11" Click="FriendSticker_Click"/>
+                    <Button Style="{StaticResource GhostPill}" Background="#24FF5C8A" BorderBrush="#55FF5C8A" BorderThickness="1" Foreground="#FFFFB3C9" Content="❤️ Thương" Tag="Love" Padding="10,4.5" FontSize="11" Margin="0,0,6,0" Click="FriendSticker_Click"/>
+                    <Button Style="{StaticResource GhostPill}" Background="#22FBBF24" BorderBrush="#50FBBF24" BorderThickness="1" Foreground="#FFFDE68A" Content="😄 Cười" Tag="Laugh" Padding="10,4.5" FontSize="11" Margin="0,0,6,0" Click="FriendSticker_Click"/>
+                    <Button Style="{StaticResource GhostPill}" Background="#2238BDF8" BorderBrush="#5038BDF8" BorderThickness="1" Foreground="#FFBAE6FD" Content="😮 Ngạc nhiên" Tag="Surprised" Padding="10,4.5" FontSize="11" Margin="0,0,6,0" Click="FriendSticker_Click"/>
+                    <Button Style="{StaticResource GhostPill}" Background="#22A855F7" BorderBrush="#50A855F7" BorderThickness="1" Foreground="#FFE9D5FF" Content="😎 Ngầu" Tag="Cool" Padding="10,4.5" FontSize="11" Margin="0,0,6,0" Click="FriendSticker_Click"/>
+                    <Button Style="{StaticResource GhostPill}" Background="#22F97316" BorderBrush="#50F97316" BorderThickness="1" Foreground="#FFFED7AA" Content="😤 Dỗi" Tag="Angry" Padding="10,4.5" FontSize="11" Click="FriendSticker_Click"/>
                   </WrapPanel>
+                </DockPanel>
+              </Border>
+
+              <!-- Modern inline message composer for selected friend -->
+              <Border x:Name="FriendComposeCard" Style="{StaticResource Tile}" Padding="12,10" Margin="0,0,0,8" Visibility="Collapsed"
+                      Background="#182235" BorderBrush="#4C7BF4" BorderThickness="1">
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,7">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" Width="22" Height="22" FontSize="10"
+                            ToolTip="Đóng" Click="FriendComposeClose_Click"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <Ellipse x:Name="FriendComposeDot" Width="8" Height="8" Fill="#30D158" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="FriendComposeTitle" Text="Nhắn tới bạn" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <WrapPanel Margin="0,0,0,7">
+                    <Button Style="{StaticResource GhostPill}" Content="Alo 👋" Padding="8,2.5" FontSize="10.5" Margin="0,0,5,0" Click="FriendQuickChip_Click"/>
+                    <Button Style="{StaticResource GhostPill}" Content="Đang làm gì đó?" Padding="8,2.5" FontSize="10.5" Margin="0,0,5,0" Click="FriendQuickChip_Click"/>
+                    <Button Style="{StaticResource GhostPill}" Content="Chơi game k?" Padding="8,2.5" FontSize="10.5" Margin="0,0,5,0" Click="FriendQuickChip_Click"/>
+                    <Button Style="{StaticResource GhostPill}" Content="Nghe nhạc chung đi 🎵" Padding="8,2.5" FontSize="10.5" Click="FriendQuickChip_Click"/>
+                  </WrapPanel>
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource AccentPill}" Content="Gửi tin" Padding="14,5" FontSize="11.5" Margin="7,0,0,0" Click="FriendComposeSend_Click"/>
+                    <TextBox x:Name="FriendComposeBox" Style="{StaticResource SoftBox}" Height="32" FontSize="12" KeyDown="FriendComposeBox_KeyDown"/>
+                  </DockPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- Expanded-mode incoming friend pet reaction banner -->
+              <Border x:Name="FriendReactionBanner" Style="{StaticResource Tile}" Padding="10,7" Margin="0,0,0,8" Visibility="Collapsed"
+                      Background="#24192E" BorderBrush="#FF5C8A" BorderThickness="1">
+                <DockPanel>
+                  <v:CharacterView x:Name="FriendBannerPet" Width="46" Height="46" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="FriendBannerTitle" FontSize="12.5" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="FriendBannerSub" Style="{StaticResource Muted}" FontSize="11"/>
+                  </StackPanel>
                 </DockPanel>
               </Border>
 
