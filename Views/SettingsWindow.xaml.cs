@@ -2396,13 +2396,35 @@ public partial class SettingsWindow : Window
             }
         }
 
+        Brush? islandBg = null;
+        Brush? islandScrim = null;
+        if (seasonPreview)
+        {
+            var (photo, dim, baseCol, _, _) = _main.GetIslandBackdropForPreview();
+            if (photo != null)
+            {
+                var ib = new ImageBrush(photo) { Stretch = Stretch.UniformToFill, AlignmentY = AlignmentY.Center };
+                if (ib.CanFreeze) ib.Freeze();
+                islandBg = ib;
+                var sc = new SolidColorBrush(Color.FromArgb((byte)Math.Round(Math.Clamp(dim, 0.1, 0.85) * 255), 0x06, 0x08, 0x0E));
+                sc.Freeze();
+                islandScrim = sc;
+            }
+            else
+            {
+                var sb = new SolidColorBrush(baseCol);
+                if (sb.CanFreeze) sb.Freeze();
+                islandBg = sb;
+            }
+        }
+
         foreach (var (val, label, topHex, botHex, accHex) in options)
         {
             var preview = new Border
             {
                 Height = 36,
                 CornerRadius = new CornerRadius(10),
-                Background = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(topHex), (Color)ColorConverter.ConvertFromString(botHex), 90),
+                Background = islandBg ?? new LinearGradientBrush((Color)ColorConverter.ConvertFromString(topHex), (Color)ColorConverter.ConvertFromString(botHex), 90),
                 BorderBrush = BrushOf(accHex),
                 BorderThickness = new Thickness(0, 0, 0, 2.5),
                 Padding = seasonPreview ? new Thickness(0) : new Thickness(8, 0, 8, 0),
@@ -2430,6 +2452,8 @@ public partial class SettingsWindow : Window
                         layer.Clip = clip;
                     }
                 };
+                if (islandScrim != null)
+                    layer.Children.Add(new Border { Background = islandScrim, IsHitTestVisible = false });
                 if (!string.IsNullOrEmpty(val))
                 {
                     var sv = new SeasonView { Kind = val, Compact = true, IsHitTestVisible = false };
