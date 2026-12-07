@@ -72,7 +72,7 @@ public static class Updater
             if (!isSetup && !isSingleExe) continue;
             if (url != null && ((preferSetup && !isSetup) || (!preferSetup && !isSingleExe))) continue;
             url = asset.GetProperty("browser_download_url").GetString();
-            size = asset.GetInt64();
+            size = asset.TryGetProperty("size", out var sz) && sz.ValueKind == JsonValueKind.Number ? sz.GetInt64() : 0;
             if (asset.TryGetProperty("digest", out var d) && d.GetString() is string digest && digest.StartsWith("sha256:"))
                 sha = digest["sha256:".Length..];
             if ((preferSetup && isSetup) || (!preferSetup && isSingleExe)) break;
