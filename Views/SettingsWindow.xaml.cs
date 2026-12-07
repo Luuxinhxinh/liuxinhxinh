@@ -656,7 +656,7 @@ public partial class SettingsWindow : Window
             _s.Scene = v;
             _s.Save();
             _main.ApplyFromSettingsWindow(sceneChanged: true);
-        });
+        }, seasonPreview: true);
 
         AddToggleGroup(
             ("Tự động kiểm tra cập nhật", "Tự kiểm tra phiên bản mới trên GitHub và thông báo khi có bản cập nhật.", () => _s.AutoUpdateCheck, v =>
@@ -1156,9 +1156,23 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private readonly List<SeasonView> _seasonPreviews = [];
+    private System.Windows.Threading.DispatcherTimer? _seasonPreviewTimer;
+
+    private void StopSeasonPreview()
+    {
+        if (_seasonPreviewTimer != null)
+        {
+            _seasonPreviewTimer.Stop();
+            _seasonPreviewTimer = null;
+        }
+        _seasonPreviews.Clear();
+    }
+
     private void StopFxPreview()
     {
         StopFxPreviewTimer();
+        StopSeasonPreview();
         _fxPreviews.Clear();
         _fxDots.Clear();
         _lastFxBackdrop = default;
@@ -2359,7 +2373,8 @@ public partial class SettingsWindow : Window
         string sub,
         (string Val, string Label, string TopHex, string BotHex, string AccentHex)[] options,
         Func<string> get,
-        Action<string> set)
+        Action<string> set,
+        bool seasonPreview = false)
     {
         var card = MakeCard();
         var sp = new StackPanel();
@@ -2390,12 +2405,45 @@ public partial class SettingsWindow : Window
                 Background = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(topHex), (Color)ColorConverter.ConvertFromString(botHex), 90),
                 BorderBrush = BrushOf(accHex),
                 BorderThickness = new Thickness(0, 0, 0, 2.5),
-                Padding = new Thickness(8, 0, 8, 0),
+                Padding = seasonPreview ? new Thickness(0) : new Thickness(8, 0, 8, 0),
+                ClipToBounds = true,
             };
-            var miniPill = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            var miniPill = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = seasonPreview ? new Thickness(8, 0, 8, 0) : new Thickness(0),
+            };
             miniPill.Children.Add(new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = BrushOf(accHex), Margin = new Thickness(0, 0, 6, 0) });
             miniPill.Children.Add(new Border { Width = 38, Height = 4, CornerRadius = new CornerRadius(2), Background = BrushOf("#CCFFFFFF"), VerticalAlignment = VerticalAlignment.Center });
-            preview.Child = miniPill;
+
+            if (seasonPreview)
+            {
+                var layer = new Grid { ClipToBounds = true };
+                layer.SizeChanged += (_, _) =>
+                {
+                    if (layer.ActualWidth > 1 && layer.ActualHeight > 1)
+                    {
+                        var clip = new RectangleGeometry(new Rect(0, 0, layer.ActualWidth, layer.ActualHeight), 9, 9);
+                        clip.Freeze();
+                        layer.Clip = clip;
+                    }
+                };
+                if (!string.IsNullOrEmpty(val))
+                {
+                    var sv = new SeasonView { Kind = val, Compact = true, IsHitTestVisible = false };
+                    sv.Step(0.6);
+                    _seasonPreviews.Add(sv);
+                    layer.Children.Add(sv);
+                }
+                layer.Children.Add(miniPill);
+                preview.Child = layer;
+            }
+            else
+            {
+                preview.Child = miniPill;
+            }
 
             var txt = new TextBlock { Text = L.T(label), FontSize = 11.5, FontWeight = FontWeights.Medium, Margin = new Thickness(2, 6, 0, 0) };
             var inner = new StackPanel();
@@ -2409,6 +2457,17 @@ public partial class SettingsWindow : Window
             wrap.Children.Add(box);
         }
         Refresh();
+        if (seasonPreview && _seasonPreviews.Count > 0 && _seasonPreviewTimer == null)
+        {
+            _seasonPreviewTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(85) };
+            _seasonPreviewTimer.Tick += (_, _) =>
+            {
+                if (!IsVisible) return;
+                foreach (var sv in _seasonPreviews)
+                    sv.Step(0.085);
+            };
+            _seasonPreviewTimer.Start();
+        }
 
         sp.Children.Add(wrap);
         card.Child = sp;
