@@ -38,9 +38,6 @@ public sealed class RubberStack : StackPanel
     private readonly SolidColorBrush _fill = new();
     private readonly LinearGradientBrush _rim = new() { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
     private readonly ScaleTransform _scale = new();
-    private readonly TranslateTransform _dockTranslate = new(0, 0);
-    private readonly ScaleTransform _dockScaleXf = new(1, 1);
-    private Pen? _rimPen;
     private double _dockScale = 1, _dockX, _dockY;
 
     /// <summary>Syncs the pill with the chosen tab's macOS Dock magnification transform.</summary>
@@ -114,10 +111,8 @@ public sealed class RubberStack : StackPanel
         // the pill fades and scales with the chosen button (the island's tabs melt into dots and back)
         BindingOperations.SetBinding(_fill, Brush.OpacityProperty, new Binding(nameof(Opacity)) { Source = t });
         BindingOperations.SetBinding(_rim, Brush.OpacityProperty, new Binding(nameof(Opacity)) { Source = t });
-        string scalePath = t.RenderTransform is TransformGroup ? "RenderTransform.Children[0].ScaleX" : "RenderTransform.ScaleX";
-        string scalePathY = t.RenderTransform is TransformGroup ? "RenderTransform.Children[0].ScaleY" : "RenderTransform.ScaleY";
-        BindingOperations.SetBinding(_scale, ScaleTransform.ScaleXProperty, new Binding(scalePath) { Source = t, FallbackValue = 1.0 });
-        BindingOperations.SetBinding(_scale, ScaleTransform.ScaleYProperty, new Binding(scalePathY) { Source = t, FallbackValue = 1.0 });
+        BindingOperations.SetBinding(_scale, ScaleTransform.ScaleXProperty, new Binding("RenderTransform.ScaleX") { Source = t, FallbackValue = 1.0 });
+        BindingOperations.SetBinding(_scale, ScaleTransform.ScaleYProperty, new Binding("RenderTransform.ScaleY") { Source = t, FallbackValue = 1.0 });
         if (_pops.TryGetValue(t, out var pop) && !Motion.Reduced) pop.Spring.V -= 3.2;
         Retarget(snap: !_placed || !IsVisible);
     }
@@ -318,14 +313,10 @@ public sealed class RubberStack : StackPanel
         double radius = Math.Min(PillRadius, thick / 2);
         _fill.Color = (TryFindResource("ChipBg") as SolidColorBrush)?.Color ?? Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF);
         _scale.CenterX = _target.X + _target.Width / 2; _scale.CenterY = _target.Y + _target.Height / 2;
-        _dockTranslate.X = _dockX; _dockTranslate.Y = _dockY;
-        _dockScaleXf.ScaleX = _dockScale; _dockScaleXf.ScaleY = _dockScale;
-        _dockScaleXf.CenterX = _scale.CenterX; _dockScaleXf.CenterY = _scale.CenterY;
-        if (Rim && _rimPen == null) _rimPen = new Pen(_rim, 1);
-        dc.PushTransform(_dockTranslate);
-        dc.PushTransform(_dockScaleXf);
+        dc.PushTransform(new TranslateTransform(_dockX, _dockY));
+        dc.PushTransform(new ScaleTransform(_dockScale, _dockScale, _scale.CenterX, _scale.CenterY));
         dc.PushTransform(_scale);
-        dc.DrawRoundedRectangle(_fill, Rim ? _rimPen : null, rect, radius, radius);
+        dc.DrawRoundedRectangle(_fill, Rim ? new Pen(_rim, 1) : null, rect, radius, radius);
         dc.Pop();
         dc.Pop();
         dc.Pop();

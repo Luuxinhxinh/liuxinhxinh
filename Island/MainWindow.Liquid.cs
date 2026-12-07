@@ -211,8 +211,6 @@ public partial class MainWindow
         double half = Math.Min(40, Math.Max(6, (w - 2 * r) / 2));
         double bx = Math.Clamp(bumpX, r + half, Math.Max(r + half, w - r - half));
         bool hasBump = bump > 0.2 && w - 2 * r > 14;
-        if (!docked && !hasBump)
-            return new RectangleGeometry(new Rect(0, 0, w, h), r, r);
 
         var g = new StreamGeometry();
         using (var c = g.Open())
@@ -387,7 +385,7 @@ public partial class MainWindow
     private bool _lastShapeDynamic;
     private long _lastDynamicShapeTicks;
 
-    private void UpdateShape(bool liquid, bool force = false)
+    private void UpdateShape(bool liquid)
     {
         double w = Island.Width, h = Island.Height;
         if (double.IsNaN(w) || double.IsNaN(h) || w < 2 || h < 2) return;
@@ -401,7 +399,7 @@ public partial class MainWindow
         bool orbActive = OrbGeometryActive;
         bool orbMoving = orbActive && (!_petOrbMerge.IsSettled || Math.Abs(_petOrbMerge.Value - _lastOrbShapeM) > 0.002);
         bool dynamicShape = bump < 0 || (liquid && !_settings.Docked) || orbMoving || orbActive != _lastOrbActive;
-        if (!force && !dynamicShape && !_lastShapeDynamic &&
+        if (!dynamicShape && !_lastShapeDynamic &&
             Math.Abs(w - _lastShapeW) < 0.05 && Math.Abs(h - _lastShapeH) < 0.05 && Math.Abs(r - _lastShapeR) < 0.05)
             return;
 
@@ -623,19 +621,10 @@ public partial class MainWindow
 
     // ---------------------------------------------------------------- iOS-like transitions
 
-    private static bool SoftwareRendered => RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
-
     /// <summary>Appear: spring scale-up from <paramref name="fromScale"/>, optional slide, un-blur, fade in.</summary>
     private void Reveal(FrameworkElement el, double fromScale = 0.94, double slideX = 0, int delayMs = 0)
     {
         el.Visibility = Visibility.Visible;
-        if (SoftwareRendered || Services.Motion.Reduced)
-        {
-            el.BeginAnimation(OpacityProperty, null);
-            el.Opacity = 1;
-            el.RenderTransform = Transform.Identity;
-            return;
-        }
         var begin = TimeSpan.FromMilliseconds(delayMs);
 
         // Crisp 1:1 scale slide + fade (no per-frame font/vector scale re-rasterization = locked 60fps)
@@ -675,13 +664,7 @@ public partial class MainWindow
     private void MorphOut(FrameworkElement el, Action done)
     {
         el.Effect = null;
-        if (SoftwareRendered || Services.Motion.Reduced)
-        {
-            el.BeginAnimation(OpacityProperty, null);
-            el.Opacity = 0;
-            done();
-            return;
-        }
+        if (Services.Motion.Reduced) { el.BeginAnimation(OpacityProperty, null); el.Opacity = 0; done(); return; }
         var st = MorphScale(el);
         var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(120)) { EasingFunction = CssEase };
         fade.Completed += (_, _) => done();
@@ -699,16 +682,7 @@ public partial class MainWindow
     {
         el.Effect = null;
         el.Visibility = Visibility.Visible;
-        if (SoftwareRendered || Services.Motion.Reduced)
-        {
-            el.BeginAnimation(OpacityProperty, null);
-            el.Opacity = 1;
-            var s = MorphScale(el);
-            s.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-            s.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-            s.ScaleX = s.ScaleY = 1;
-            return;
-        }
+        if (Services.Motion.Reduced) { el.BeginAnimation(OpacityProperty, null); el.Opacity = 1; return; }
         var st = MorphScale(el);
         var begin = TimeSpan.FromMilliseconds(40);
         el.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(210)) { BeginTime = begin, EasingFunction = CssEase });

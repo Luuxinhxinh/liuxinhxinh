@@ -43,7 +43,7 @@ public partial class MainWindow : Window
     private bool _pinnedOpen;      // --expand (screenshots / debugging)
 
     private readonly DispatcherTimer _tick = new(System.Windows.Threading.DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(250) };
-    private readonly DispatcherTimer _gaze = new() { Interval = TimeSpan.FromMilliseconds(25) };
+    private readonly DispatcherTimer _gaze = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly DispatcherTimer _blink = new();
     private readonly DispatcherTimer _expandDelay = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly DispatcherTimer _collapseDelay = new() { Interval = TimeSpan.FromMilliseconds(300) };
@@ -175,11 +175,7 @@ public partial class MainWindow : Window
 
         OnTick();
         _tick.Start();
-        _ = Dispatcher.InvokeAsync(() =>
-        {
-            PrewarmExpandedTemplates();
-            ShrinkWindowToPill();
-        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        _ = Dispatcher.InvokeAsync(ShrinkWindowToPill, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         _gaze.Start();
         _watch.Start();
         ScheduleBlink();
@@ -3603,22 +3599,11 @@ public partial class MainWindow : Window
     protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
         new Views.NoSubtreeWindowAutomationPeer(this);
 
-    private static readonly DependencyProperty FramePulseProperty =
-        DependencyProperty.Register(nameof(FramePulse), typeof(double), typeof(MainWindow), new PropertyMetadata(0.0));
-
-    private double FramePulse { get => (double)GetValue(FramePulseProperty); set => SetValue(FramePulseProperty, value); }
-
     private void StartRendering()
     {
         if (_rendering) return;
         _rendering = true;
         _lastFrame = TimeSpan.Zero;
-        if (SoftwareRendered)
-        {
-            var pulse = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever };
-            Timeline.SetDesiredFrameRate(pulse, 60);
-            BeginAnimation(FramePulseProperty, pulse);
-        }
         CompositionTarget.Rendering += OnRendering;
     }
 
@@ -3637,17 +3622,16 @@ public partial class MainWindow : Window
         _y.Step(dt);
         // volume (Morph island): apply gentle width squish when expanding/collapsing, keep width steady during Expanded tab switches
         double squish = _mode == Mode.Expanded && Math.Abs(_w.Target - _w.Value) < 80 ? 0 : Math.Clamp(-_h.Velocity / 7000, -0.05, 0.05);
-        double targetW = Math.Max(20, _w.Value * (1 + squish));
+        Island.Width = Math.Max(20, _w.Value * (1 + squish));
+        // Morph island's states are small (36…84 px); this island opens to hundreds of pixels, and folding, the same
+        // spring would dip tens of pixels under the pill — for a moment nearly a line. Below its target while
+        // shrinking, the height gives way softly (at most about 8 px, the original's size of dip), never under 20.
         double shownH = _h.Value;
         if (_hShrinking && shownH < _h.Target) shownH = _h.Target - 8 * Math.Tanh((_h.Target - shownH) / 8);
-        double targetH = Math.Max(20, shownH);
-        if (Math.Abs(Island.Width - targetW) >= 0.4) Island.Width = targetW;
-        if (Math.Abs(Island.Height - targetH) >= 0.4) Island.Height = targetH;
+        Island.Height = Math.Max(20, shownH);
         IslandShift.Y = _y.Value + _bodyY.Value;
 
         bool liquid = StepLiquid(dt);
-        if (_morphSnapActive && (_mode != Mode.Expanded || (_w.IsSettled && _h.IsSettled)))
-            EndExpandedMorphSnapshot();
 
         // the size has arrived: fit the window to it now, even if the outline keeps moving with the music
         if (!_windowFitted && _w.IsSettled && _h.IsSettled)
@@ -3660,15 +3644,8 @@ public partial class MainWindow : Window
         if (_w.IsSettled && _h.IsSettled && _y.IsSettled && !liquid)
         {
             CompositionTarget.Rendering -= OnRendering;
-            if (SoftwareRendered)
-            {
-                BeginAnimation(FramePulseProperty, null);
-                RenderOptions.SetBitmapScalingMode(Island, BitmapScalingMode.Unspecified);
-                if (IslandShine.Visibility != Visibility.Visible) IslandShine.Visibility = Visibility.Visible;
-            }
             _rendering = false;
-            if (_morphSnapActive) EndExpandedMorphSnapshot();
-            UpdateShape(false, force: true);
+            UpdateShape(false);
             ShrinkWindowToPill();
             Dispatcher.InvokeAsync(CaptureFrost, System.Windows.Threading.DispatcherPriority.Background);
         }
@@ -3678,7 +3655,7 @@ public partial class MainWindow : Window
     // A see-through (layered) window is copied in full every time anything in it moves, so its size is
     // what the island costs. Folded, the window is only a little taller than the pill (room for the
     // shadow, the glow and the bulge); it grows to full size before the island opens.
-    private const double PillRoom = 64;
+    private const double PillRoom = 150;
     private double FullWindowHeight => Math.Ceiling(720 * Math.Max(1, UiScale));
 
     // ---------------------------------------------------------------- island size (Settings > Appearance)
@@ -3800,7 +3777,7 @@ public partial class MainWindow : Window
     // Resizing a see-through window mid-animation costs a frame or two, so: it grows to full size in one
     // step (best before anything moves: when the cursor reaches the island), and shrinks back only once
     // the island has been folded and quiet for a moment.
-    private const double CompactWindowHeight = 112;
+    private const double CompactWindowHeight = 240;
     private readonly System.Windows.Threading.DispatcherTimer _shrinkTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
 
     private void GrowWindowFor(Size size)
@@ -3815,9 +3792,8 @@ public partial class MainWindow : Window
 
     private void GrowWindow(double need = 0)
     {
-        double fallback = _mode is Mode.Compact or Mode.Toast ? Math.Ceiling(CompactWindowHeight * UiScale) : FullWindowHeight;
-        double target = need > 0 ? Math.Max(Math.Ceiling(CompactWindowHeight * UiScale), need) : fallback;
-        double h = Math.Min(target, SystemParameters.VirtualScreenHeight);
+        // a page taller than usual (the large chat) gets the room it needs, up to the screen
+        double h = Math.Min(Math.Max(FullWindowHeight, need), SystemParameters.VirtualScreenHeight);
         if (Height < h) Height = h;
     }
 
@@ -3854,79 +3830,13 @@ public partial class MainWindow : Window
         TrimWorkingSet();
     }
 
-    private bool _morphSnapActive;
-
-    private void TryBeginExpandedMorphSnapshot(Size size)
-    {
-        if (!SoftwareRendered || !IsLoaded || _mode != Mode.Expanded) return;
-        // Snapshot on large size morphs (Compact->Expanded or big tab height jumps); skip small nudges
-        if (_morphSnapActive || (Island.ActualHeight > 120 && Math.Abs(size.Height - Island.ActualHeight) < 40)) return;
-        if ((TabMusic.IsChecked == true && MusicWebFrame.Visibility == Visibility.Visible) || TabChat.IsChecked == true)
-        {
-            EndExpandedMorphSnapshot();
-            return;
-        }
-
-        try
-        {
-            bool buddy = PetOn && _settings.Character == "clawd" && TabChat.IsChecked == true;
-            MenuBuddy.Visibility = !buddy && PetOn ? Visibility.Visible : Visibility.Collapsed;
-            if (MenuBuddy.Visibility == Visibility.Visible) MenuBuddy.Kind = _settings.Character;
-
-            ExpandedView.Visibility = Visibility.Visible;
-            ExpandedView.BeginAnimation(OpacityProperty, null);
-            ExpandedView.Opacity = 1;
-            ExpandedView.Measure(new Size(size.Width, size.Height));
-            ExpandedView.Arrange(new Rect(0, 0, size.Width, size.Height));
-
-            int pxW = Math.Max(1, (int)Math.Round(size.Width));
-            int pxH = Math.Max(1, (int)Math.Round(size.Height));
-
-            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(pxW, pxH, 96, 96, PixelFormats.Pbgra32);
-            rtb.Render(ExpandedView);
-            rtb.Freeze();
-
-            MorphContentSnap.Source = rtb;
-            MorphContentSnap.Width = size.Width;
-            MorphContentSnap.Height = size.Height;
-            MorphContentSnap.Visibility = Visibility.Visible;
-            ExpandedView.Visibility = Visibility.Hidden;
-            _morphSnapActive = true;
-        }
-        catch
-        {
-            EndExpandedMorphSnapshot();
-        }
-    }
-
-    private void EndExpandedMorphSnapshot()
-    {
-        _morphSnapActive = false;
-        MorphContentSnap.Visibility = Visibility.Collapsed;
-        MorphContentSnap.Source = null;
-        if (_mode == Mode.Expanded)
-        {
-            ExpandedView.Visibility = Visibility.Visible;
-            ExpandedView.Opacity = 1;
-        }
-    }
-
     private void MorphTo(Size size)
     {
-        if (Math.Abs(size.Width - _w.Target) < 0.5 && Math.Abs(size.Height - _h.Target) < 0.5 && _w.IsSettled && _h.IsSettled)
-            return;
         GrowWindowFor(size);
-        if (_mode == Mode.Expanded) TryBeginExpandedMorphSnapshot(size);
-        else if (_morphSnapActive) EndExpandedMorphSnapshot();
         MorphSprings(grow: size.Width * size.Height > _w.Target * _h.Target);
         _w.Target = size.Width;
         _hShrinking = size.Height < _h.Value;
         _h.Target = size.Height;
-        if (SoftwareRendered && (!_w.IsSettled || !_h.IsSettled))
-        {
-            RenderOptions.SetBitmapScalingMode(Island, BitmapScalingMode.NearestNeighbor);
-            if (IslandShine.Visibility != Visibility.Collapsed) IslandShine.Visibility = Visibility.Collapsed;
-        }
         StartRendering();
     }
 
@@ -4089,9 +3999,15 @@ public partial class MainWindow : Window
             StopMusicDockLoop();
             if (old == Mode.Expanded)
             {
-                _ = Task.Delay(600).ContinueWith(_ => Dispatcher.InvokeAsync(() =>
+                _ = Task.Delay(350).ContinueWith(_ => Dispatcher.InvokeAsync(() =>
                 {
-                    if (_mode == Mode.Compact) ClipList?.Children.Clear();
+                    if (_mode != Mode.Compact) return;
+                    ClipList?.Children.Clear();
+                    if (GC.GetTotalMemory(false) > 28 * 1024 * 1024)
+                    {
+                        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                        GC.Collect(2, GCCollectionMode.Optimized, false);
+                    }
                 }, DispatcherPriority.Background));
             }
         }
@@ -4205,7 +4121,7 @@ public partial class MainWindow : Window
         else if (TabHome.IsChecked == true) DeferAfterTabAnim(() => TabHome.IsChecked == true, () => RefreshAntigravityQuotaBar());
         else if (TabAgent.IsChecked == true) InitAgentTab();
         else if (TabShare.IsChecked == true) DeferAfterTabAnim(() => TabShare.IsChecked == true, InitShareTab);
-        else if (TabMusic.IsChecked == true) DeferAfterTabAnim(() => TabMusic.IsChecked == true, RefreshVolume, remeasure: false);
+        else if (TabMusic.IsChecked == true) RefreshVolume();
         else if (TabSettings.IsChecked == true) DeferAfterTabAnim(() => TabSettings.IsChecked == true, RefreshSettingsPage);
         else if (TabClip.IsChecked == true) DeferAfterTabAnim(() => TabClip.IsChecked == true, () => { _ = LoadWindowsClipboardHistoryAsync(); RenderClipSection(); });
         else if (TabNotes.IsChecked == true) DeferAfterTabAnim(() => TabNotes.IsChecked == true, RenderNotes);
@@ -4217,14 +4133,14 @@ public partial class MainWindow : Window
         else if (TabWidgets.IsChecked == true) DeferAfterTabAnim(() => TabWidgets.IsChecked == true, () => RenderWidgetsPage(force: false));
     }
 
-    private void DeferAfterTabAnim(Func<bool> stillActive, Action action, bool remeasure = true)
+    private void DeferAfterTabAnim(Func<bool> stillActive, Action action)
     {
         _ = Task.Delay(210).ContinueWith(_ => Dispatcher.InvokeAsync(() =>
         {
             if (_mode == Mode.Expanded && stillActive())
             {
                 action();
-                if (remeasure) Remeasure();
+                Remeasure();
             }
         }, DispatcherPriority.Loaded));
     }
@@ -4615,16 +4531,12 @@ public partial class MainWindow : Window
         SetGameFront(game || _fullscreenFront && !Native.IsZoomed(fg) && IsGameWindow(fg, onlyListed: false));   // (a maximized window over a hidden taskbar is no game)
         // a menu, file dialog, or screenshot tool is open: don't pull the island above it
         if (!_dragging && !_dialogOpen && _menusOpen == 0 && !IsSystemOverlayOrDialog(fg) && !(_gameFront && Native.IsAbove(_hwnd, fg)))
-        {
-            if (fg == IntPtr.Zero || !Native.IsAbove(_hwnd, fg))
-                Native.KeepTopmost(_hwnd);
-        }
+            Native.KeepTopmost(_hwnd);
         WatchFrontApp(fg);
     }
 
     // ================================================================ clock & eyes
 
-    private volatile bool _legacyPollBusy;
     private void OnTick()
     {
         _tickCount++;
@@ -4646,13 +4558,13 @@ public partial class MainWindow : Window
                 CompactTime.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
         }
 
-        Measure("progress", UpdateProgress);
+        UpdateProgress();
         KeepRepeating();
-        Measure("keyboard", WatchKeyboard);
+        WatchKeyboard();
         Measure("brightness", WatchBrightness);
         Measure("lyrics line", UpdateLyricLine);
-        Measure("live", UpdateLive);
-        Measure("vizctrl", VizControl);
+        UpdateLive();
+        VizControl();
         if (_tickCount % 4 == 0)
         {
             Measure("slow tick", SlowTick);
@@ -4661,9 +4573,10 @@ public partial class MainWindow : Window
                 _legacyPollBusy = true;
                 _ = Task.Run(() => { try { _media.PollLegacy(); } finally { _legacyPollBusy = false; } });
             }
-            if (_mode == Mode.Expanded && TabMusic.IsChecked == true && !VolumeSlider.IsMouseCaptureWithin) Measure("vol", RefreshVolume);
+            if (_mode == Mode.Expanded && TabMusic.IsChecked == true && !VolumeSlider.IsMouseCaptureWithin) RefreshVolume();
         }
     }
+    private volatile bool _legacyPollBusy;
 
     private void UpdateEyesVisibility()
     {
@@ -4686,42 +4599,20 @@ public partial class MainWindow : Window
     private DateTime _gazeAt = DateTime.Now;
     private DateTime _fxAt = DateTime.Now;
 
-    private void PrewarmExpandedTemplates()
-    {
-        if (_mode != Mode.Compact) return;
-        try
-        {
-            ExpandedView.Visibility = Visibility.Hidden;
-            ExpandedView.Measure(new Size(660, 420));
-            ExpandedView.Arrange(new Rect(0, 0, 660, 420));
-            ExpandedView.UpdateLayout();
-            ExpandedView.Visibility = Visibility.Collapsed;
-        }
-        catch
-        {
-            ExpandedView.Visibility = Visibility.Collapsed;
-        }
-    }
-
     private void UpdateGaze()
     {
         if (!IsLoaded || _hidden || _fullscreenHidden || _dragging) return;
-        // Yield non-critical gaze/fx/pet ticks while morphing or hovering docks so animations stay locked at 60fps
+        // Yield non-critical gaze/fx/pet ticks while the island is actively morphing size so open/tab-switch stays locked at 60fps
         if (_rendering && (!_w.IsSettled || !_h.IsSettled)) return;
-
-        Native.GetCursorPos(out var cursor);
-        if (_fakeCursor is Native.POINT fake) cursor = fake;   // screenshots / tests
-        CheckClickOutside(cursor);
-        if (_tabDockAnimating || _musicDockAnimating)
-        {
-            _fxAt = _gazeAt = DateTime.Now;
-            return;
-        }
         _gazeTicks++;
         var now = DateTime.Now;
         double fxDt = Math.Clamp((now - _fxAt).TotalSeconds, 0.001, 0.15);
         _fxAt = now;
         UpdateIslandEffect(fxDt);
+
+        Native.GetCursorPos(out var cursor);
+        if (_fakeCursor is Native.POINT fake) cursor = fake;   // screenshots / tests
+        CheckClickOutside(cursor);
         UpdateYield(cursor);
         bool walkerBusy = _settings.PetFollowCursor && PetOn && _mode == Mode.Compact;
         if (_mode == Mode.Compact && !_rendering && !walkerBusy && !PetOn && _gazeTicks % 4 != 0)
@@ -4798,15 +4689,10 @@ public partial class MainWindow : Window
             MenuBuddy.Kind = _settings.Character;
             if (_settings.PetRoam)
             {
-                // Stroll gently along the top bar using real elapsed time, paced cleanly in software mode
+                // Stroll gently along the top bar using real elapsed time for stutter-free motion
                 _petWalkPhase += gazeDt * 1.35;
-                if (!SoftwareRendered || _gazeTicks % 2 == 0)
-                {
-                    double wx = Math.Sin(_petWalkPhase * 0.8) * 22.0;
-                    double wy = -(0.5 - 0.5 * Math.Cos(_petWalkPhase * 5.6)) * 2.4;
-                    if (Math.Abs(wx - MenuBuddyWalk.X) >= 0.45) MenuBuddyWalk.X = wx;
-                    if (Math.Abs(wy - MenuBuddyWalk.Y) >= 0.35) MenuBuddyWalk.Y = wy;
-                }
+                MenuBuddyWalk.X = Math.Sin(_petWalkPhase * 0.8) * 22.0;
+                MenuBuddyWalk.Y = -(0.5 - 0.5 * Math.Cos(_petWalkPhase * 5.6)) * 2.4;
             }
             else
             {
@@ -4999,7 +4885,7 @@ public partial class MainWindow : Window
     internal void StartRecordingFromSettings() => _ = RunAction("record");
     internal void RefreshPhotoOverlayFromSettings()
     {
-        ApplyPhotoBlur();
+        LayoutPhoto(Math.Max(1, Island.ActualWidth), Math.Max(1, Island.ActualHeight), force: true);
         ApplyTheme();
         UpdateGlassFill(fade: true);
     }
@@ -5078,7 +4964,7 @@ public partial class MainWindow : Window
 
     internal (System.Windows.Media.Imaging.BitmapSource? Photo, double PhotoDim, Color BaseColor, Color? AlbumColor, System.Windows.Media.Imaging.BitmapSource? AlbumArt) GetIslandBackdropForPreview()
     {
-        var photo = HasPhoto ? PhotoImage.Source as System.Windows.Media.Imaging.BitmapSource : null;
+        var photo = PhotoHost.Visibility == Visibility.Visible ? PhotoImage.Source as System.Windows.Media.Imaging.BitmapSource : null;
         double dim = Math.Clamp(_settings.PhotoDim, 10, 85) / 100.0;
         Color baseCol = Services.Theme.Parse(_settings.IslandColor) ?? (FindResource("IslandBg") as SolidColorBrush)?.Color ?? Color.FromRgb(0x0B, 0x0E, 0x15);
         baseCol.A = 255;
@@ -5088,8 +4974,7 @@ public partial class MainWindow : Window
     private void UpdateIslandEffect(double dt)
     {
         string fx = _settings.IslandEffect ?? "none";
-        bool morphing = SoftwareRendered && _rendering && (!_w.IsSettled || !_h.IsSettled);
-        bool active = fx != "none" && !morphing && !_hidden && !_fullscreenHidden && !_gameFront && Island.IsVisible;
+        bool active = fx != "none" && !_hidden && !_fullscreenHidden && !_gameFront && Island.IsVisible;
         var wantVis = active ? Visibility.Visible : Visibility.Collapsed;
         if (IslandFx.Visibility != wantVis) IslandFx.Visibility = wantVis;
         if (!active) return;

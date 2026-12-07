@@ -317,30 +317,6 @@ public partial class MainWindow
         double fullHalf = (effOrbR + h * 0.5) * 0.5;
         double waistHalf = Math.Max(2.2, fullHalf * (0.28 + 0.72 * Math.Pow(u, 0.72)));
 
-        // Fast single-contour StreamGeometry (avoids expensive per-frame CombinedGeometry CSG across 5 visual layers)
-        if (!hasFlow && !_settings.Docked && w > 2 * r + 2 && pillGeo is RectangleGeometry)
-        {
-            double ctrlLxTop = pTopL.X + (mx - pTopL.X) * 0.52;
-            double ctrlLxBot = pBotL.X + (mx - pBotL.X) * 0.52;
-            double ctrlR = cx - (cx - mx) * 0.52;
-            var single = new StreamGeometry();
-            using (var c = single.Open())
-            {
-                c.BeginFigure(new Point(r, 0), true, true);
-                c.LineTo(new Point(pTopL.X, 0), true, true);
-                c.BezierTo(new Point(ctrlLxTop, 0), new Point(mx - 6, cy - waistHalf), new Point(mx, cy - waistHalf), true, true);
-                c.BezierTo(new Point(mx + 6, cy - waistHalf), new Point(ctrlR, yTopR), new Point(cx, yTopR), true, true);
-                c.ArcTo(new Point(cx, yBotR), new Size(effOrbR, effOrbR), 0, false, SweepDirection.Clockwise, true, true);
-                c.BezierTo(new Point(ctrlR, yBotR), new Point(mx + 6, cy + waistHalf), new Point(mx, cy + waistHalf), true, true);
-                c.BezierTo(new Point(mx - 6, cy + waistHalf), new Point(ctrlLxBot, h), new Point(pBotL.X, h), true, true);
-                c.LineTo(new Point(r, h), true, true);
-                c.ArcTo(new Point(0, h - r), new Size(r, r), 0, false, SweepDirection.Clockwise, true, true);
-                c.LineTo(new Point(0, r), true, true);
-                c.ArcTo(new Point(r, 0), new Size(r, r), 0, false, SweepDirection.Clockwise, true, true);
-            }
-            return single;
-        }
-
         var bridge = new StreamGeometry();
         using (var c = bridge.Open())
         {
@@ -351,14 +327,14 @@ public partial class MainWindow
             c.LineTo(pTopL, true, true);
             c.BezierTo(new Point(ctrlLxTop, pTopL.Y), new Point(mx - 6, cy - waistHalf), new Point(mx, cy - waistHalf), true, true);
             c.BezierTo(new Point(mx + 6, cy - waistHalf), new Point(ctrlR, yTopR), new Point(cx, yTopR), true, true);
-            c.ArcTo(new Point(cx, yBotR), new Size(effOrbR, effOrbR), 0, false, SweepDirection.Clockwise, true, true);
+            c.LineTo(new Point(cx, yBotR), true, true);
             c.BezierTo(new Point(ctrlR, yBotR), new Point(mx + 6, cy + waistHalf), new Point(mx, cy + waistHalf), true, true);
             c.BezierTo(new Point(mx - 6, cy + waistHalf), new Point(ctrlLxBot, pBotL.Y), pBotL, true, true);
             c.LineTo(new Point(xBack, pBotL.Y), true, true);
         }
 
-        var merged = Geometry.Combine(pillGeo, orbGeo, GeometryCombineMode.Union, null, 2.5, ToleranceType.Absolute);
-        return Geometry.Combine(merged, bridge, GeometryCombineMode.Union, null, 2.5, ToleranceType.Absolute);
+        var merged = new CombinedGeometry(GeometryCombineMode.Union, pillGeo, orbGeo);
+        return new CombinedGeometry(GeometryCombineMode.Union, merged, bridge);
     }
 
     private Point GetOrbScreenCenterDip()

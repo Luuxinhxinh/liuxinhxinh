@@ -18,32 +18,11 @@ public partial class MainWindow
     private float _volumeWas = -1;
     private bool _muteWas;
     private string _volumeProblem = "";
-    private volatile bool _volumeProbing;
-    private volatile bool _volumeDeviceStale = true;
 
     /// <summary>Every few seconds: follow the default output (headphones plugged in) and listen to its volume.</summary>
     private void WatchVolumeDevice()
     {
         if (!_settings.ShowLevels || _demoMedia != null) return;
-        if (_volumeDevice != null && !_volumeDeviceStale)
-        {
-            if (_volumeProbing) return;
-            _volumeProbing = true;
-            string curId = _volumeDeviceId;
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    using var bg = new MMDeviceEnumerator();
-                    using var d = bg.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-                    if (d.ID != curId) _volumeDeviceStale = true;
-                }
-                catch { _volumeDeviceStale = true; }
-                finally { _volumeProbing = false; }
-            });
-            return;
-        }
-        _volumeDeviceStale = false;
         try
         {
             var d = _levelDevices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);

@@ -67,41 +67,37 @@
       <!-- body: tint + rim light (the colour-split effect plays on this grid when the island opens) -->
       <!-- on a Canvas: the outline may bulge outside the box (reach, ears) without being clipped -->
       <Canvas IsHitTestVisible="False">
-        <Canvas x:Name="UnderClipHost">
-          <!-- frosted glass: what's behind the island, blurred, clipped to its shape -->
-          <Canvas x:Name="FrostHost" Visibility="Collapsed">
-            <!-- liquid glass: the lens (GlassEffect) over the blurred picture; along the rim it bends the sharp one (FrostPics) -->
-            <Canvas x:Name="FrostLens">
-              <Canvas x:Name="FrostClip">
-                <Canvas x:Name="FrostBlur">
-                  <Canvas x:Name="FrostPics">
-                    <!-- two pictures: a new one fades in over the one before -->
-                    <Image x:Name="Frost" Stretch="Fill"/>
-                    <Image x:Name="FrostNext" Stretch="Fill" Opacity="0"/>
-                  </Canvas>
+        <!-- frosted glass: what's behind the island, blurred, clipped to its shape -->
+        <Canvas x:Name="FrostHost" Visibility="Collapsed">
+          <!-- liquid glass: the lens (GlassEffect) over the blurred picture; along the rim it bends the sharp one (FrostPics) -->
+          <Canvas x:Name="FrostLens">
+            <Canvas x:Name="FrostClip">
+              <Canvas x:Name="FrostBlur">
+                <Canvas x:Name="FrostPics">
+                  <!-- two pictures: a new one fades in over the one before -->
+                  <Image x:Name="Frost" Stretch="Fill"/>
+                  <Image x:Name="FrostNext" Stretch="Fill" Opacity="0"/>
                 </Canvas>
               </Canvas>
             </Canvas>
           </Canvas>
-          <!-- your own photo (Settings > Appearance > Themes), under the tint -->
-          <Canvas x:Name="PhotoHost" Visibility="Collapsed">
-            <Image x:Name="PhotoBackdrop" Stretch="UniformToFill" Opacity="0.42" Visibility="Collapsed" RenderOptions.BitmapScalingMode="LowQuality"/>
-            <Image x:Name="PhotoImage" Stretch="Fill" RenderOptions.BitmapScalingMode="LowQuality"/>
-          </Canvas>
+        </Canvas>
+        <!-- your own photo (Settings > Appearance > Themes), under the tint -->
+        <Canvas x:Name="PhotoHost" Visibility="Collapsed">
+          <Image x:Name="PhotoBackdrop" Stretch="UniformToFill" Opacity="0.42" Visibility="Collapsed" RenderOptions.BitmapScalingMode="LowQuality"/>
+          <Image x:Name="PhotoImage" Stretch="Fill" RenderOptions.BitmapScalingMode="LowQuality"/>
         </Canvas>
         <Path x:Name="IslandShape" Fill="{DynamicResource IslandBg}" Stroke="{DynamicResource GlassRim}" StrokeThickness="1"/>
-        <Canvas x:Name="OverClipHost">
-          <!-- the animated season (spring, summer, autumn, winter themes) -->
-          <v:SeasonView x:Name="Season" Visibility="Collapsed" IsHitTestVisible="False"/>
-          <!-- idle shimmer: coloured light seeping into the island from its lower edge (clipped to the shape) -->
-          <Canvas x:Name="AuraHost" Visibility="Collapsed">
-            <Rectangle x:Name="AuraFill"/>
-          </Canvas>
-          <Path x:Name="AuraLine" StrokeThickness="2" Visibility="Collapsed" Opacity="0.55"/>
-          <!-- 12 real animated island border & music effects -->
-          <v:IslandEffectView x:Name="IslandFx" Visibility="Collapsed" IsHitTestVisible="False"/>
-        </Canvas>
+        <!-- the animated season (spring, summer, autumn, winter themes) -->
+        <v:SeasonView x:Name="Season" Visibility="Collapsed" IsHitTestVisible="False"/>
         <Path x:Name="IslandShine" Fill="{DynamicResource GlassShine}" IsHitTestVisible="False"/>
+        <!-- idle shimmer: coloured light seeping into the island from its lower edge (clipped to the shape) -->
+        <Canvas x:Name="AuraHost" Visibility="Collapsed">
+          <Rectangle x:Name="AuraFill"/>
+        </Canvas>
+        <Path x:Name="AuraLine" StrokeThickness="2" Visibility="Collapsed" Opacity="0.55"/>
+        <!-- 12 real animated island border & music effects -->
+        <v:IslandEffectView x:Name="IslandFx" Visibility="Collapsed" IsHitTestVisible="False"/>
       </Canvas>
 
       <Grid x:Name="IslandContent">
@@ -250,8 +246,6 @@
         </Grid>
 
         <!-- ================= EXPANDED ================= -->
-        <Image x:Name="MorphContentSnap" Visibility="Collapsed" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Top"
-               IsHitTestVisible="False" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
         <Grid x:Name="ExpandedView" Opacity="0" Visibility="Collapsed" Margin="18,14,18,16" VerticalAlignment="Top">
           <Grid.RowDefinitions>
             <RowDefinition Height="34"/>

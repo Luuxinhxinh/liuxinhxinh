@@ -514,14 +514,10 @@ public partial class MainWindow
             }
 
             _tabDockState[t] = (ns, nx, ny);
-            if (Math.Abs(ns - curScale) > 0.0005 || Math.Abs(nx - curX) > 0.03 || Math.Abs(ny - curY) > 0.03)
-            {
-                if (tg.Children[0] is ScaleTransform st) { st.ScaleX = ns; st.ScaleY = ns; }
-                if (tg.Children[1] is TranslateTransform tt) { tt.X = nx; tt.Y = ny; }
-                if (t.IsChecked == true) TabStrip.SyncChosenTransform(ns, nx, ny);
-                int wantZ = ns > 1.08 ? 2 : 0;
-                if (Panel.GetZIndex(t) != wantZ) Panel.SetZIndex(t, wantZ);
-            }
+            if (tg.Children[0] is ScaleTransform st) { st.ScaleX = ns; st.ScaleY = ns; }
+            if (tg.Children[1] is TranslateTransform tt) { tt.X = nx; tt.Y = ny; }
+            if (t.IsChecked == true) TabStrip.SyncChosenTransform(ns, nx, ny);
+            Panel.SetZIndex(t, ns > 1.08 ? 2 : 0);
         }
 
         if (!moving)

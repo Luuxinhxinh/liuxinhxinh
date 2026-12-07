@@ -170,13 +170,9 @@ public partial class MainWindow
             }
 
             _musicDockState[fe] = (ns, nx, ny);
-            if (Math.Abs(ns - curScale) > 0.0005 || Math.Abs(nx - curX) > 0.03 || Math.Abs(ny - curY) > 0.03)
-            {
-                if (tg.Children[0] is ScaleTransform st) { st.ScaleX = ns; st.ScaleY = ns; }
-                if (tg.Children[1] is TranslateTransform tt) { tt.X = nx; tt.Y = ny; }
-                int wantZ = ns > 1.08 ? 2 : 0;
-                if (Panel.GetZIndex(fe) != wantZ) Panel.SetZIndex(fe, wantZ);
-            }
+            if (tg.Children[0] is ScaleTransform st) { st.ScaleX = ns; st.ScaleY = ns; }
+            if (tg.Children[1] is TranslateTransform tt) { tt.X = nx; tt.Y = ny; }
+            Panel.SetZIndex(fe, ns > 1.08 ? 2 : 0);
         }
 
         if (!moving)
