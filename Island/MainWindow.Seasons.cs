@@ -44,7 +44,8 @@ public partial class MainWindow
         if (_hidden || _fullscreenHidden || _gameMode || !IsVisible || _rendering || _dragging) return;
         // the folded pill is tiny: half the frame rate is plenty there
         // liquid glass doesn't move by itself (the glass work is on the backdrop): a few checks a second do
-        _seasonTimer.Interval = TimeSpan.FromMilliseconds(Season.Kind == "liquid" ? 250 : folded ? 100 : 66);
+        int ms = Season.Kind == "liquid" ? 250 : folded ? 100 : (_fpsGuard.IsProtected(DateTime.UtcNow) ? 120 : 66);
+        _seasonTimer.Interval = TimeSpan.FromMilliseconds(ms);
         Season.Step(dt);
     }
 

@@ -11,6 +11,9 @@ namespace DynamicIsland.Views;
 
 public partial class ScreenshotEditor : Window
 {
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new NoSubtreeWindowAutomationPeer(this);
+
     private readonly BitmapSource _image;
     private readonly Stack<Stroke> _undo = new();
     private Color _color = Color.FromRgb(0xFF, 0x45, 0x3A);

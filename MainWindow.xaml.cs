@@ -3596,6 +3596,8 @@ public partial class MainWindow : Window
 
     // ================================================================ frame loop
 
+    private bool IsAnimatingFast => (_rendering && (!_w.IsSettled || !_h.IsSettled)) || _tabDockAnimating || _musicDockAnimating;
+
     protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
         new Views.NoSubtreeWindowAutomationPeer(this);
 
@@ -4121,7 +4123,7 @@ public partial class MainWindow : Window
         else if (TabHome.IsChecked == true) DeferAfterTabAnim(() => TabHome.IsChecked == true, () => RefreshAntigravityQuotaBar());
         else if (TabAgent.IsChecked == true) InitAgentTab();
         else if (TabShare.IsChecked == true) DeferAfterTabAnim(() => TabShare.IsChecked == true, InitShareTab);
-        else if (TabMusic.IsChecked == true) RefreshVolume();
+        else if (TabMusic.IsChecked == true) DeferAfterTabAnim(() => TabMusic.IsChecked == true, RefreshVolume);
         else if (TabSettings.IsChecked == true) DeferAfterTabAnim(() => TabSettings.IsChecked == true, RefreshSettingsPage);
         else if (TabClip.IsChecked == true) DeferAfterTabAnim(() => TabClip.IsChecked == true, () => { _ = LoadWindowsClipboardHistoryAsync(); RenderClipSection(); });
         else if (TabNotes.IsChecked == true) DeferAfterTabAnim(() => TabNotes.IsChecked == true, RenderNotes);
@@ -4508,6 +4510,7 @@ public partial class MainWindow : Window
 
     private void WatchFullscreen()
     {
+        if (IsAnimatingFast) return;
         // remember where the user was typing, so clipboard items can be pasted back there
         var fg = Native.GetForegroundWindow();
         if (fg != IntPtr.Zero && fg != _hwnd && !OwnsWindow(fg)) _lastExternalWindow = fg;
@@ -4531,7 +4534,10 @@ public partial class MainWindow : Window
         SetGameFront(game || _fullscreenFront && !Native.IsZoomed(fg) && IsGameWindow(fg, onlyListed: false));   // (a maximized window over a hidden taskbar is no game)
         // a menu, file dialog, or screenshot tool is open: don't pull the island above it
         if (!_dragging && !_dialogOpen && _menusOpen == 0 && !IsSystemOverlayOrDialog(fg) && !(_gameFront && Native.IsAbove(_hwnd, fg)))
-            Native.KeepTopmost(_hwnd);
+        {
+            if (fg == IntPtr.Zero || !Native.IsAbove(_hwnd, fg))
+                Native.KeepTopmost(_hwnd);
+        }
         WatchFrontApp(fg);
     }
 
@@ -4561,6 +4567,7 @@ public partial class MainWindow : Window
         UpdateProgress();
         KeepRepeating();
         WatchKeyboard();
+        if (IsAnimatingFast) return;
         Measure("brightness", WatchBrightness);
         Measure("lyrics line", UpdateLyricLine);
         UpdateLive();
@@ -4602,13 +4609,14 @@ public partial class MainWindow : Window
     private void UpdateGaze()
     {
         if (!IsLoaded || _hidden || _fullscreenHidden || _dragging) return;
-        // Yield non-critical gaze/fx/pet ticks while the island is actively morphing size so open/tab-switch stays locked at 60fps
-        if (_rendering && (!_w.IsSettled || !_h.IsSettled)) return;
+        // Yield non-critical gaze/fx/pet ticks while actively morphing or hovering docks so animations stay at 60fps
+        if (IsAnimatingFast) return;
         _gazeTicks++;
         var now = DateTime.Now;
         double fxDt = Math.Clamp((now - _fxAt).TotalSeconds, 0.001, 0.15);
         _fxAt = now;
-        UpdateIslandEffect(fxDt);
+        if (!_fpsGuard.IsProtected(DateTime.UtcNow) || _gazeTicks % 2 == 0)
+            UpdateIslandEffect(fxDt);
 
         Native.GetCursorPos(out var cursor);
         if (_fakeCursor is Native.POINT fake) cursor = fake;   // screenshots / tests

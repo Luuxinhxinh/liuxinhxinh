@@ -210,7 +210,10 @@ public partial class MainWindow
             _perfLogged = DateTime.UtcNow;
             Log.Write("perf: " + PerfSummary());
         }
+        _fpsGuard.Record(dt, DateTime.UtcNow);
     }
+
+    private readonly FpsGuard _fpsGuard = new();
 
     private string PerfSummary() => _perfFrames == 0
         ? "no animation frames yet"
@@ -236,7 +239,7 @@ public partial class MainWindow
     {
         var sb = new StringBuilder();
         sb.AppendLine($"Atoll {Updater.Current} · Windows {Environment.OSVersion.Version}");
-        sb.AppendLine("Smoothness: " + PerfSummary());
+        sb.AppendLine($"Smoothness: " + PerfSummary() + (_fpsGuard.TriggeredCount > 0 ? $" · guard trips: {_fpsGuard.TriggeredCount}" : ""));
         sb.AppendLine($"Graphics: {string.Join(" + ", Native.GraphicsCards())} · WPF tier {RenderCapability.Tier >> 16}");
         sb.AppendLine($"CPU threads: {Environment.ProcessorCount}");
         foreach (var screen in System.Windows.Forms.Screen.AllScreens)

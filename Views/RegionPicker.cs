@@ -14,6 +14,9 @@ namespace DynamicIsland.Views;
 /// </summary>
 public sealed class RegionPicker : Window
 {
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new NoSubtreeWindowAutomationPeer(this);
+
     private enum Mode { Region, Color }
 
     private readonly BitmapSource _desktop;

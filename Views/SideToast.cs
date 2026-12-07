@@ -16,6 +16,9 @@ namespace DynamicIsland.Views;
 /// </summary>
 public sealed class SideToast : Window
 {
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new NoSubtreeWindowAutomationPeer(this);
+
     private readonly Border _badge = new() { Width = 32, Height = 32, CornerRadius = new CornerRadius(16) };
     private readonly TextBlock _glyph = new() { FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _title = new() { FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
