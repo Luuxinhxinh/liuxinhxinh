@@ -4616,9 +4616,7 @@ public partial class MainWindow : Window
 
     private void UpdateGaze()
     {
-        if (!IsLoaded || _hidden || _fullscreenHidden || _dragging) return;
-        // Yield non-critical gaze/fx/pet ticks while actively morphing or hovering docks so animations stay at 60fps
-        if (IsAnimatingFast) return;
+        if (!IsLoaded || _hidden || _fullscreenHidden) return;
         _gazeTicks++;
         var now = DateTime.Now;
         double fxDt = Math.Clamp((now - _fxAt).TotalSeconds, 0.001, 0.15);
@@ -4650,7 +4648,7 @@ public partial class MainWindow : Window
         void Drive(Views.CharacterView ch, Views.CharacterMood? moodOverride = null, bool? headphones = null)
         {
             if (!ch.IsVisible) return;
-            if (!_charCenters.TryGetValue(ch, out var cached) || _gazeTicks - cached.Tick > 15 || _rendering)
+            if (!_charCenters.TryGetValue(ch, out var cached) || _gazeTicks - cached.Tick > 15 || _rendering || _dragging)
             {
                 try { cached = (ch.PointToScreen(new Point(ch.ActualWidth / 2, ch.ActualHeight / 2)), _gazeTicks); }
                 catch { return; }

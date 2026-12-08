@@ -40,8 +40,8 @@ public partial class MainWindow
         _seasonLast = now;
         bool folded = _mode is Mode.Compact or Mode.Toast or Mode.Claude;
         Season.Compact = folded;
-        // nobody sees it or a transition/drag is currently running — don't steal CPU frames
-        if (_hidden || _fullscreenHidden || _gameMode || !IsVisible || _rendering || _dragging) return;
+        // nobody sees it — don't steal CPU frames
+        if (_hidden || _fullscreenHidden || _gameMode || !IsVisible) return;
         // the folded pill is tiny: half the frame rate is plenty there
         // liquid glass doesn't move by itself (the glass work is on the backdrop): a few checks a second do
         int ms = Season.Kind == "liquid" ? 250 : folded ? 100 : (_fpsGuard.IsProtected(DateTime.UtcNow) ? 120 : 66);
