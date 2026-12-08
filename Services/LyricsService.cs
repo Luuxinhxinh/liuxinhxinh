@@ -46,7 +46,7 @@ public sealed partial class LyricsService
         if (title.Length == 0) return null;
 
         var ytId = MusicSources.TryExtractYouTubeVideoId(sourceUrl);
-        var cacheKey = $"v3|{artist}\n{title}\n{Math.Round(duration.TotalSeconds / 2)}\n{ytId ?? ""}".ToLowerInvariant();
+        var cacheKey = $"v4|{artist}\n{title}\n{Math.Round(duration.TotalSeconds / 2)}\n{ytId ?? ""}".ToLowerInvariant();
         if (_cache.TryGetValue(cacheKey, out var cached)) return cached;
         if (FromDisk(cacheKey) is { } disk) { _cache[cacheKey] = disk.Lyrics; return disk.Lyrics; }
 
@@ -58,15 +58,11 @@ public sealed partial class LyricsService
             if (DateTime.Now >= _pauseUntil)
                 result = await TryFetchLrcLibAsync(artist, title, duration, album);
 
-            // 2) YouTube captions / subtitles (CC) when playing a YouTube URL
+            // 2) YouTube captions / subtitles (CC) via youtubei ANDROID player when playing a YouTube URL
             if (result == null && !string.IsNullOrEmpty(ytId))
                 result = await TryFetchYouTubeCaptionsAsync(ytId);
 
-            // 3) NetEase Cloud Music (synced LRC, strong V-Pop/C-Pop/TikTok/Lofi coverage)
-            if (result == null)
-                result = await TryFetchNetEaseAsync(artist, title, duration.TotalSeconds);
-
-            // 4) Lyrics.ovh (plain lyrics fallback)
+            // 3) Lyrics.ovh (plain lyrics fallback)
             if (result == null && artist.Length > 0)
                 result = await TryFetchLyricsOvhAsync(artist, title);
 
@@ -151,6 +147,8 @@ public sealed partial class LyricsService
         // Strip trailing pipe tags like "Bài hát | Nhạc Trẻ Hot TikTok"
         int pipe = title.IndexOf('|');
         if (pipe > 2) title = title[..pipe].Trim();
+        // Strip leading album track numbers like "15. Badtrip - RPT MCK" or "01 - Intro"
+        title = LeadingTrackNumber().Replace(title, "").Trim();
         return (artist, title);
     }
 
@@ -177,62 +175,47 @@ public sealed partial class LyricsService
     {
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://www.youtube.com/watch?v={Uri.EscapeDataString(videoId)}&hl=vi");
-            req.Headers.TryAddWithoutValidation("Accept-Language", "vi,en-US;q=0.9,en;q=0.8");
+            // YouTube web HTML timedtext URLs return empty bodies without PoToken; ANDROID player endpoint returns working srv3/json3 captions.
+            var payload = JsonSerializer.Serialize(new
+            {
+                videoId,
+                context = new
+                {
+                    client = new
+                    {
+                        clientName = "ANDROID",
+                        clientVersion = "20.10.38",
+                        hl = "vi"
+                    }
+                }
+            });
+
+            using var req = new HttpRequestMessage(HttpMethod.Post, "https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json")
+            };
             using var resp = await Http.SendAsync(req);
             if (!resp.IsSuccessStatusCode) return null;
-            var html = await resp.Content.ReadAsStringAsync();
 
-            var tracksJson = ExtractCaptionTracksJson(html);
-            if (tracksJson == null) return null;
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+            if (!doc.RootElement.TryGetProperty("captions", out var captions) ||
+                !captions.TryGetProperty("playerCaptionsTracklistRenderer", out var renderer) ||
+                !renderer.TryGetProperty("captionTracks", out var tracks) ||
+                tracks.ValueKind != JsonValueKind.Array)
+                return null;
 
-            using var tracksDoc = JsonDocument.Parse(tracksJson);
-            if (tracksDoc.RootElement.ValueKind != JsonValueKind.Array) return null;
-
-            string? bestUrl = PickBestCaptionTrackUrl(tracksDoc.RootElement);
+            string? bestUrl = PickBestCaptionTrackUrl(tracks);
             if (string.IsNullOrEmpty(bestUrl)) return null;
 
-            var json3Url = bestUrl.Contains("fmt=", StringComparison.OrdinalIgnoreCase)
-                ? bestUrl
-                : bestUrl + (bestUrl.Contains('?') ? "&" : "?") + "fmt=json3";
-            using var capResp = await Http.GetAsync(json3Url);
-            if (capResp.IsSuccessStatusCode)
-            {
-                var body = await capResp.Content.ReadAsStringAsync();
-                var lines = ParseYouTubeJson3(body);
-                if (lines.Count > 0) return new Lyrics(lines, Synced: true);
-            }
+            using var capResp = await Http.GetAsync(bestUrl);
+            if (!capResp.IsSuccessStatusCode) return null;
+            var body = await capResp.Content.ReadAsStringAsync();
+            if (string.IsNullOrWhiteSpace(body)) return null;
 
-            // Fallback to default XML timedtext
-            using var xmlResp = await Http.GetAsync(bestUrl);
-            if (xmlResp.IsSuccessStatusCode)
-            {
-                var xml = await xmlResp.Content.ReadAsStringAsync();
-                var lines = ParseYouTubeXml(xml);
-                if (lines.Count > 0) return new Lyrics(lines, Synced: true);
-            }
+            var lines = body.TrimStart().StartsWith('{') ? ParseYouTubeJson3(body) : ParseYouTubeXml(body);
+            return lines.Count > 0 ? new Lyrics(lines, Synced: true) : null;
         }
         catch (Exception e) { Log.Write("lyrics yt: " + e.Message); }
-        return null;
-    }
-
-    private static string? ExtractCaptionTracksJson(string html)
-    {
-        const string marker = "\"captionTracks\":";
-        int idx = html.IndexOf(marker, StringComparison.Ordinal);
-        if (idx < 0) return null;
-        int start = html.IndexOf('[', idx + marker.Length);
-        if (start < 0) return null;
-        int depth = 0;
-        bool inStr = false;
-        for (int i = start; i < html.Length; i++)
-        {
-            char c = html[i];
-            if (c == '"' && (i == 0 || html[i - 1] != '\\')) inStr = !inStr;
-            if (inStr) continue;
-            if (c == '[') depth++;
-            else if (c == ']' && --depth == 0) return html[start..(i + 1)];
-        }
         return null;
     }
 
@@ -287,13 +270,29 @@ public sealed partial class LyricsService
     {
         var lines = new List<LyricLine>();
         if (string.IsNullOrWhiteSpace(xml)) return lines;
-        foreach (Match m in YtXmlCue().Matches(xml))
+
+        // srv3 format: <p t="12175" d="1046">...</p> (milliseconds, may contain <s> word tags)
+        foreach (Match m in YtSrv3Cue().Matches(xml))
         {
-            if (!double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var sec)) continue;
-            var text = CleanCaptionText(WebUtility.HtmlDecode(m.Groups[2].Value));
+            if (!double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var ms)) continue;
+            var inner = HtmlTag().Replace(m.Groups[2].Value, "");
+            var text = CleanCaptionText(WebUtility.HtmlDecode(inner));
             if (text.Length == 0) continue;
-            lines.Add(new LyricLine(TimeSpan.FromSeconds(Math.Max(0, sec)), text));
+            lines.Add(new LyricLine(TimeSpan.FromMilliseconds(Math.Max(0, ms)), text));
         }
+
+        // legacy format: <text start="3.5" dur="2.0">...</text> (seconds)
+        if (lines.Count == 0)
+        {
+            foreach (Match m in YtXmlCue().Matches(xml))
+            {
+                if (!double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var sec)) continue;
+                var text = CleanCaptionText(WebUtility.HtmlDecode(m.Groups[2].Value));
+                if (text.Length == 0) continue;
+                lines.Add(new LyricLine(TimeSpan.FromSeconds(Math.Max(0, sec)), text));
+            }
+        }
+
         lines.Sort((a, b) => a.Time.CompareTo(b.Time));
         return lines;
     }
@@ -305,57 +304,6 @@ public sealed partial class LyricsService
         if (text.StartsWith('[') && text.EndsWith(']') && text.Length <= 24) return "";
         if (text.StartsWith('(') && text.EndsWith(')') && text.Length <= 24) return "";
         return text is "♪" or "♫" or "🎵" ? "" : text;
-    }
-
-    private async Task<Lyrics?> TryFetchNetEaseAsync(string artist, string title, double durationSec)
-    {
-        try
-        {
-            var query = string.IsNullOrWhiteSpace(artist) ? title : $"{title} {MainArtist(artist)}";
-            var searchUrl = $"https://music.163.com/api/search/get/web?s={E(query)}&type=1&offset=0&total=true&limit=5";
-            using var searchReq = new HttpRequestMessage(HttpMethod.Get, searchUrl);
-            searchReq.Headers.TryAddWithoutValidation("Referer", "https://music.163.com/");
-            using var searchResp = await Http.SendAsync(searchReq);
-            if (!searchResp.IsSuccessStatusCode) return null;
-
-            using var searchDoc = JsonDocument.Parse(await searchResp.Content.ReadAsStringAsync());
-            if (!searchDoc.RootElement.TryGetProperty("result", out var res) ||
-                !res.TryGetProperty("songs", out var songs) ||
-                songs.ValueKind != JsonValueKind.Array)
-                return null;
-
-            long bestId = 0;
-            foreach (var s in songs.EnumerateArray())
-            {
-                if (!s.TryGetProperty("id", out var idProp) || idProp.ValueKind != JsonValueKind.Number) continue;
-                double sDur = s.TryGetProperty("duration", out var dProp) && dProp.ValueKind == JsonValueKind.Number
-                    ? dProp.GetDouble() / 1000.0
-                    : 0;
-                if (durationSec > 0 && sDur > 0 && Math.Abs(sDur - durationSec) > 12) continue;
-
-                var sTitle = s.TryGetProperty("name", out var nProp) && nProp.ValueKind == JsonValueKind.String ? nProp.GetString() ?? "" : "";
-                if (!TitlesRoughlyMatch(sTitle, title)) continue;
-
-                bestId = idProp.GetInt64();
-                break;
-            }
-            if (bestId == 0) return null;
-
-            var lyricUrl = $"https://music.163.com/api/song/lyric?id={bestId}&lv=1&tv=-1";
-            using var lyricReq = new HttpRequestMessage(HttpMethod.Get, lyricUrl);
-            lyricReq.Headers.TryAddWithoutValidation("Referer", "https://music.163.com/");
-            using var lyricResp = await Http.SendAsync(lyricReq);
-            if (!lyricResp.IsSuccessStatusCode) return null;
-
-            using var lyricDoc = JsonDocument.Parse(await lyricResp.Content.ReadAsStringAsync());
-            if (!lyricDoc.RootElement.TryGetProperty("lrc", out var lrcObj) ||
-                !lrcObj.TryGetProperty("lyric", out var lrcProp) ||
-                lrcProp.ValueKind != JsonValueKind.String)
-                return null;
-
-            return ParseLrcOrPlain(lrcProp.GetString() ?? "");
-        }
-        catch (Exception e) { Log.Write("lyrics netease: " + e.Message); return null; }
     }
 
     private async Task<Lyrics?> TryFetchLyricsOvhAsync(string artist, string title)
@@ -403,6 +351,15 @@ public sealed partial class LyricsService
 
     [GeneratedRegex(@"\s*[\(\[](?:official\s*(?:music\s*)?video|official\s*mv|official\s*audio|lyric(?:s)?\s*video|lyrics?|vietsub[^)\]]*|lofi[^)\]]*|remix[^)\]]*|speed\s*up|sped\s*up|karaoke|cover|live|full\s*mv|audio|hd|4k)[\)\]]|\b(?:lyrics?\s*video|official\s*mv|official\s*audio|vietsub)\b", RegexOptions.IgnoreCase)]
     private static partial Regex YouTubeTitleNoise();
+
+    [GeneratedRegex(@"^\s*(?:track\s*)?\d{1,3}\s*[\.\-\)]\s+", RegexOptions.IgnoreCase)]
+    private static partial Regex LeadingTrackNumber();
+
+    [GeneratedRegex(@"<p\b[^>]*\bt=""(\d+)""[^>]*>([\s\S]*?)</p>", RegexOptions.IgnoreCase)]
+    private static partial Regex YtSrv3Cue();
+
+    [GeneratedRegex(@"<[^>]+>")]
+    private static partial Regex HtmlTag();
 
     [GeneratedRegex(@"<text\s+start=""([^""]+)""[^>]*>([\s\S]*?)</text>", RegexOptions.IgnoreCase)]
     private static partial Regex YtXmlCue();

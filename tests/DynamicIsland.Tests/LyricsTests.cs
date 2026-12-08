@@ -146,6 +146,24 @@ public class LrcParserTests
     }
 
     [Fact]
+    public void ParsesYouTubeSrv3XmlWithMillisecondTiming()
+    {
+        const string srv3 = """
+        <?xml version="1.0" encoding="utf-8" ?>
+        <timedtext format="3">
+        <body>
+        <p t="12175" d="1046">(Pretty Boy)</p>
+        <p t="13221" d="1544"><s>Lại rót </s><s>thêm cốc bia</s></p>
+        </body>
+        </timedtext>
+        """;
+        var lines = LyricsService.ParseYouTubeXml(srv3);
+        Assert.Single(lines); // "(Pretty Boy)" filtered as short parenthesized tag
+        Assert.Equal(TimeSpan.FromMilliseconds(13221), lines[0].Time);
+        Assert.Equal("Lại rót thêm cốc bia", lines[0].Text);
+    }
+
+    [Fact]
     public void CleanYouTubeNoiseStripsCommonTags()
     {
         var (a, t) = LyricsService.CleanYouTubeNoise(
@@ -153,6 +171,12 @@ public class LrcParserTests
             "Chúng Ta Của Hiện Tại (Lofi Ver.) [Lyrics Video] | Nhạc Trẻ Hot TikTok");
         Assert.Equal("Sơn Tùng M-TP", a);
         Assert.Equal("Chúng Ta Của Hiện Tại", t);
+
+        var (a2, t2) = LyricsService.CleanYouTubeNoise(
+            "RPT MCK",
+            "15. Badtrip - RPT MCK | \"99%\" the album");
+        Assert.Equal("RPT MCK", a2);
+        Assert.Equal("Badtrip - RPT MCK", t2);
     }
 }
 
