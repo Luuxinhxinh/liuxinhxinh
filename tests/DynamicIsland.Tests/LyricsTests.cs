@@ -91,6 +91,69 @@ public class LrcParserTests
         Assert.Equal(0, LyricsService.PickBest([new(200, false, false, true)], 200));
         Assert.Equal(-1, LyricsService.PickBest([new(200, false, false, false)], 200));
     }
+
+    [Fact]
+    public void ParsesYouTubeJson3AndSkipsNonLyricMarkers()
+    {
+        const string json = """
+        {
+          "events": [
+            { "tStartMs": 12000, "segs": [ { "utf8": "Hello " }, { "utf8": "world\n" } ] },
+            { "tStartMs": 5000, "segs": [ { "utf8": "[Music]" } ] },
+            { "tStartMs": 15000, "segs": [ { "utf8": "♪" } ] },
+            { "tStartMs": 18500, "segs": [ { "utf8": "Second line" } ] }
+          ]
+        }
+        """;
+        var lines = LyricsService.ParseYouTubeJson3(json);
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(S(12), lines[0].Time);
+        Assert.Equal("Hello world", lines[0].Text);
+        Assert.Equal(S(18.5), lines[1].Time);
+        Assert.Equal("Second line", lines[1].Text);
+    }
+
+    [Fact]
+    public void ParsesYouTubeXmlWithHtmlEntities()
+    {
+        const string xml = """
+        <transcript>
+          <text start="3.5" dur="2.0">Em &amp; anh</text>
+          <text start="7.25" dur="1.5">[Âm nhạc]</text>
+          <text start="10.0" dur="3.0">Line two</text>
+        </transcript>
+        """;
+        var lines = LyricsService.ParseYouTubeXml(xml);
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(S(3.5), lines[0].Time);
+        Assert.Equal("Em & anh", lines[0].Text);
+        Assert.Equal(S(10), lines[1].Time);
+        Assert.Equal("Line two", lines[1].Text);
+    }
+
+    [Fact]
+    public void ParseLrcOrPlainSupportsBothSyncedAndPlain()
+    {
+        var synced = LyricsService.ParseLrcOrPlain("[00:05.00]Line 1\n[00:10.00]Line 2");
+        Assert.NotNull(synced);
+        Assert.True(synced!.Synced);
+        Assert.Equal(2, synced.Lines.Count);
+
+        var plain = LyricsService.ParseLrcOrPlain("[ti:Song]\nFirst verse\nSecond verse");
+        Assert.NotNull(plain);
+        Assert.False(plain!.Synced);
+        Assert.Equal(["First verse", "Second verse"], plain.Lines.Select(l => l.Text));
+    }
+
+    [Fact]
+    public void CleanYouTubeNoiseStripsCommonTags()
+    {
+        var (a, t) = LyricsService.CleanYouTubeNoise(
+            "Sơn Tùng M-TP - Topic",
+            "Chúng Ta Của Hiện Tại (Lofi Ver.) [Lyrics Video] | Nhạc Trẻ Hot TikTok");
+        Assert.Equal("Sơn Tùng M-TP", a);
+        Assert.Equal("Chúng Ta Của Hiện Tại", t);
+    }
 }
 
 public class PlaybackClockTests

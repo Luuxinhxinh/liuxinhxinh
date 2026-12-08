@@ -229,7 +229,16 @@ public partial class MainWindow
         if (key != _lyricsKey) return;
         var duration = _lastMedia?.Duration ?? track.Duration;
 
-        var lyrics = await _lyrics.GetAsync(track.Artist, track.Title, duration, _lastMedia?.Album ?? track.Album);
+        var sourceUrl = MusicSources.TryGetBrowserUrl(track.Title);
+        if (string.IsNullOrEmpty(sourceUrl) && _musicWeb?.CoreWebView2?.Source is { Length: > 0 } webUrl &&
+            (string.IsNullOrEmpty(track.AppId) ||
+             track.AppId.Contains("edge", StringComparison.OrdinalIgnoreCase) ||
+             track.AppId.Contains("webview", StringComparison.OrdinalIgnoreCase) ||
+             track.AppId.Contains("liuxinh", StringComparison.OrdinalIgnoreCase) ||
+             track.AppId.Contains("dynamicisland", StringComparison.OrdinalIgnoreCase)))
+            sourceUrl = webUrl;
+
+        var lyrics = await _lyrics.GetAsync(track.Artist, track.Title, duration, _lastMedia?.Album ?? track.Album, sourceUrl);
         if (key != _lyricsKey) return;
 
         _currentLyrics = lyrics;
