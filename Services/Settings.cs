@@ -30,6 +30,7 @@ public sealed class FriendChatItem
     public string Kind { get; set; } = "text"; // "text" | "image" | "file"
     public string Text { get; set; } = "";
     public string FilePath { get; set; } = "";
+    public bool Pending { get; set; }
     public DateTime Time { get; set; } = DateTime.Now;
 }
 

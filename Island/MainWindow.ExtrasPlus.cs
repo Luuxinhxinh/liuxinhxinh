@@ -381,11 +381,13 @@ public partial class MainWindow
         {
             if (_mode == Mode.Expanded && TabFriends.IsChecked == true)
                 RenderFriends();
+            _ = FlushPendingFriendFilesAsync();
         });
 
         _friendPeer.PairCompleted += (peer, autoAdded) => Dispatcher.BeginInvoke(() =>
         {
             RenderFriends();
+            _ = FlushPendingFriendFilesAsync();
             if (autoAdded)
             {
                 Character.Emote(Emotion.Love);
@@ -802,11 +804,13 @@ public partial class MainWindow
                 body.Children.Add(new TextBlock { Text = msg.Text, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Fg") });
             }
 
+            if (msg.Pending) bubble.Opacity = 0.85;
+
             body.Children.Add(new TextBlock
             {
-                Text = msg.Time.ToString("HH:mm"),
+                Text = msg.Pending ? msg.Time.ToString("HH:mm") + " · " + L.T("Chờ online...") : msg.Time.ToString("HH:mm"),
                 FontSize = 9,
-                Foreground = (Brush)FindResource("Fg3"),
+                Foreground = msg.Pending ? new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24)) : (Brush)FindResource("Fg3"),
                 HorizontalAlignment = me ? HorizontalAlignment.Right : HorizontalAlignment.Left,
                 Margin = new Thickness(0, 2, 0, 0),
             });
@@ -826,43 +830,105 @@ public partial class MainWindow
         };
         if (dlg.ShowDialog() != true || dlg.FileNames.Length == 0) return;
         if (btn != null) btn.IsEnabled = false;
-        int okCount = 0;
-        string lastErr = "";
+        int sentCount = 0;
+        int queuedCount = 0;
+        string selfName = string.IsNullOrWhiteSpace(_settings.FriendNickname) ? Environment.UserName : _settings.FriendNickname;
+        bool isOnline = _friendPeer?.GetPresence(friend)?.IsOnline == true;
+
         foreach (var fp in dlg.FileNames)
         {
-            if (_friendPeer != null)
+            bool sentNow = false;
+            if (_friendPeer != null && isOnline)
             {
-                var (ok, err) = await _friendPeer.SendFileToFriendAsync(friend, fp);
-                if (ok)
-                {
-                    okCount++;
-                    string selfName = string.IsNullOrWhiteSpace(_settings.FriendNickname) ? Environment.UserName : _settings.FriendNickname;
-                    AppendFriendChat(friend, new FriendChatItem
-                    {
-                        FromMe = true,
-                        SenderName = selfName,
-                        Kind = IsImageFile(fp) ? "image" : "file",
-                        Text = System.IO.Path.GetFileName(fp),
-                        FilePath = fp,
-                        Time = DateTime.Now,
-                    });
-                }
-                else lastErr = err;
+                var (ok, _) = await _friendPeer.SendFileToFriendAsync(friend, fp);
+                sentNow = ok;
             }
+
+            AppendFriendChat(friend, new FriendChatItem
+            {
+                FromMe = true,
+                SenderName = selfName,
+                Kind = IsImageFile(fp) ? "image" : "file",
+                Text = System.IO.Path.GetFileName(fp),
+                FilePath = fp,
+                Pending = !sentNow,
+                Time = DateTime.Now,
+            });
+            if (sentNow) sentCount++;
+            else queuedCount++;
         }
         if (btn != null) btn.IsEnabled = true;
-        if (okCount > 0)
+        if (sentCount + queuedCount > 0)
         {
             _composeTarget = friend;
             FriendComposeTitle.Text = L.F("Trò chuyện với {0}", displayName);
             FriendComposeCard.Visibility = Visibility.Visible;
             RenderFriendChat();
             Remeasure();
-            ShowToast("\uE898", L.F("Đã gửi {0} file tới {1}", okCount, displayName), System.IO.Path.GetFileName(dlg.FileNames[0]), ms: 3200);
+            if (sentCount > 0 && queuedCount == 0)
+                ShowToast("\uE898", L.F("Đã gửi {0} file tới {1}", sentCount, displayName), System.IO.Path.GetFileName(dlg.FileNames[0]), ms: 3200);
+            else if (queuedCount > 0 && sentCount == 0)
+                ShowToast("\uE823", L.F("Đã thêm {0} file vào hàng chờ", queuedCount), L.F("Sẽ tự động gửi khi {0} online", displayName), ms: 3500);
+            else
+                ShowToast("\uE898", L.F("Đã gửi {0}, chờ {1} file tới {2}", sentCount, queuedCount, displayName), L.T("File còn lại sẽ tự gửi khi online"), ms: 3500);
         }
-        else
+    }
+
+    private bool _flushingPendingFiles;
+
+    private async Task FlushPendingFriendFilesAsync()
+    {
+        if (_flushingPendingFiles || _friendPeer == null) return;
+        _flushingPendingFiles = true;
+        try
         {
-            ShowToast("\uE7BA", L.T("Không gửi được file"), string.IsNullOrEmpty(lastErr) ? L.T("Bạn bè chưa online") : lastErr, ms: 3800);
+            int delivered = 0;
+            string lastFile = "";
+            string lastFriend = "";
+            bool changed = false;
+
+            foreach (var friend in _settings.Friends.ToList())
+            {
+                if (_friendPeer.GetPresence(friend)?.IsOnline != true) continue;
+                var pendingItems = (friend.ChatHistory ?? []).Where(m => m.FromMe && m.Pending && !string.IsNullOrEmpty(m.FilePath)).ToList();
+                if (pendingItems.Count == 0) continue;
+
+                foreach (var item in pendingItems)
+                {
+                    if (!System.IO.File.Exists(item.FilePath))
+                    {
+                        item.Pending = false;
+                        item.Text += " (" + L.T("file không còn tồn tại") + ")";
+                        changed = true;
+                        continue;
+                    }
+
+                    var (ok, _) = await _friendPeer.SendFileToFriendAsync(friend, item.FilePath);
+                    if (!ok) break; // peer disconnected or blocked, stop trying this friend for now
+
+                    item.Pending = false;
+                    item.Time = DateTime.Now;
+                    delivered++;
+                    lastFile = item.Text;
+                    lastFriend = friend.Name;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                _settings.Save();
+                if (_mode == Mode.Expanded && TabFriends.IsChecked == true && _composeTarget != null)
+                    RenderFriendChat();
+            }
+            if (delivered > 0)
+            {
+                ShowToast("\uE898", L.F("Đã tự động gửi {0} file tới {1}", delivered, lastFriend), lastFile, ms: 3200);
+            }
+        }
+        finally
+        {
+            _flushingPendingFiles = false;
         }
     }
 
