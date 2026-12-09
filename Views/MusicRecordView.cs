@@ -16,27 +16,23 @@ namespace DynamicIsland.Views;
 public sealed class MusicRecordView : Grid
 {
     private const double Design = 96;
-    private static readonly Duration Swap = TimeSpan.FromMilliseconds(250);
 
     private readonly Border _disc;
     private readonly RotateTransform _spin = new();
     private readonly Ring _ring = new();
-    private readonly (TextBlock Glyph, ScaleTransform Scale, RotateTransform Turn) _play, _pause;
     private bool _playing, _spinning;
 
     /// <summary>Tests: how far the record has turned, in degrees.</summary>
     public double Angle => _spin.Angle;
 
-    /// <summary>The hole in the middle was clicked.</summary>
+    /// <summary>The record was clicked.</summary>
     public event Action? Toggled;
 
-    /// <summary>Behind the play / pause glyph (the island's own colour in the island, dark on a widget).</summary>
-    public Brush CenterBrush { set => _center.Background = value; }
-    public Brush GlyphBrush { set { _play.Glyph.Foreground = value; _pause.Glyph.Foreground = value; } }
+    /// <summary>Kept for widget callers; the center pause button has been removed.</summary>
+    public Brush CenterBrush { set { } }
+    public Brush GlyphBrush { set { } }
     public Brush TrackBrush { set => _ring.Track = value; }
     public Brush ProgressBrush { set => _ring.Fill = value; }
-
-    private readonly Border _center;
 
     public MusicRecordView()
     {
@@ -56,39 +52,10 @@ public sealed class MusicRecordView : Grid
         _disc.Clip = new EllipseGeometry(new Point(Design * 0.4, Design * 0.4), Design * 0.4, Design * 0.4);
         face.Children.Add(_disc);
 
-        // the hole is the button: 24 % of the size, with a soft shadow
-        _play = Glyph("", fromTurn: -45);
-        _pause = Glyph("", fromTurn: 45);
-        var glyphs = new Grid { Children = { _play.Glyph, _pause.Glyph } };
-        _center = new Border
-        {
-            Width = Design * 0.24, Height = Design * 0.24, CornerRadius = new CornerRadius(Design * 0.12), Child = glyphs, Cursor = Cursors.Hand,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Effect = new DropShadowEffect { BlurRadius = 6, ShadowDepth = 1.5, Direction = 270, Opacity = 0.35 },
-        };
-        _center.SetResourceReference(Border.BackgroundProperty, "IslandBg");
-        face.Children.Add(_center);
-
         Children.Add(new Viewbox { Child = face, Stretch = Stretch.Uniform });
-        System.Windows.Automation.AutomationProperties.SetName(this, L.T("Пауза или воспроизведение"));
-        Show(_pause, false, instant: true);
-        Show(_play, true, instant: true);
+        System.Windows.Automation.AutomationProperties.SetName(this, "Mở tab nguồn phát đang chạy");
         SetCover(null);
         IsVisibleChanged += (_, _) => Spin();
-    }
-
-    private (TextBlock, ScaleTransform, RotateTransform) Glyph(string text, double fromTurn)
-    {
-        var scale = new ScaleTransform(1, 1);
-        var turn = new RotateTransform(fromTurn);
-        var t = new TextBlock
-        {
-            Text = text, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new TransformGroup { Children = { scale, turn } },
-        };
-        t.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
-        return (t, scale, turn);
     }
 
     /// <summary>The song's cover, or null: a soft accent-coloured record.</summary>
@@ -106,36 +73,7 @@ public sealed class MusicRecordView : Grid
     {
         if (playing == _playing) return;
         _playing = playing;
-        // one glyph leaves before the other comes (the original's mode="wait"): pause turns in from 45°, play from -45°
-        var (gone, comes) = playing ? (_play, _pause) : (_pause, _play);
-        if (Motion.Reduced) { Show(gone, false, instant: true); Show(comes, true, instant: true); }
-        else Show(gone, false, instant: false, then: () => { if (_playing == playing) Show(comes, true, instant: false); });
         Spin();
-    }
-
-    private static void Show((TextBlock Glyph, ScaleTransform Scale, RotateTransform Turn) g, bool shown, bool instant, Action? then = null)
-    {
-        // leaving: play turns to 45°, pause to -45° — the mirror of how each comes in
-        double turn = shown ? 0 : g.Glyph.Text == "" ? 45 : -45;
-        if (shown && !instant) g.Turn.Angle = g.Glyph.Text == "" ? -45 : 45;
-        double scale = shown ? 1 : 0.6, opacity = shown ? 1 : 0;
-        if (instant)
-        {
-            g.Glyph.BeginAnimation(OpacityProperty, null); g.Glyph.Opacity = opacity;
-            g.Turn.BeginAnimation(RotateTransform.AngleProperty, null); g.Turn.Angle = turn;
-            g.Scale.BeginAnimation(ScaleTransform.ScaleXProperty, null); g.Scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-            g.Scale.ScaleX = g.Scale.ScaleY = scale;
-            then?.Invoke();
-            return;
-        }
-        // spring, a quarter of a second, a little bounce (the original's { duration: 0.25, bounce: 0.1 })
-        DoubleAnimation A(double to) => new(to, Swap) { EasingFunction = new SpringEase { DampingRatio = 0.9 } };
-        var fade = A(opacity);
-        if (then != null) fade.Completed += (_, _) => then();
-        g.Glyph.BeginAnimation(OpacityProperty, fade);
-        g.Turn.BeginAnimation(RotateTransform.AngleProperty, A(turn));
-        g.Scale.BeginAnimation(ScaleTransform.ScaleXProperty, A(scale));
-        g.Scale.BeginAnimation(ScaleTransform.ScaleYProperty, A(scale));
     }
 
     /// <summary>
