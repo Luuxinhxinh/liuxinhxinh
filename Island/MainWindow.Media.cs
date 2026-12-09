@@ -25,7 +25,7 @@ public partial class MainWindow
     private async Task InitMediaAsync()
     {
         _media.Changed += () => Dispatcher.BeginInvoke(UpdateMediaUi);
-        ArtRecord.Toggled += () => _ = _media.TogglePlayPause();
+        ArtRecord.Toggled += () => _ = FocusPlayingSourceAsync();
         SeekSlider.Format = v => _lastMedia is { } sm && sm.Duration > TimeSpan.Zero ? FormatTime(TimeSpan.FromSeconds(v * sm.Duration.TotalSeconds)) : "0:00";
         SeekSlider.Released += v =>
         {
@@ -192,6 +192,39 @@ public partial class MainWindow
     private void PlayPause_Click(object sender, RoutedEventArgs e) => _ = _media.TogglePlayPause();
     private void Next_Click(object sender, RoutedEventArgs e) => _ = _media.Next();
     private void Prev_Click(object sender, RoutedEventArgs e) => _ = _media.Previous();
+
+    private async Task FocusPlayingSourceAsync()
+    {
+        var m = _lastMedia;
+        if (m == null) return;
+
+        // Embedded WebView2 inside liuxinh: jump straight to its open tab without reloading.
+        if (_musicWeb != null && _musicSite != null &&
+            m.AppId.StartsWith("msedgewebview2", StringComparison.OrdinalIgnoreCase))
+        {
+            if (_mode != Mode.Expanded) SetMode(Mode.Expanded);
+            TabMusic.IsChecked = true;
+            _musicSource = _musicSite;
+            _musicFullView = false;
+            ShowMusicPart();
+            return;
+        }
+
+        // Built-in Radio / local files player inside liuxinh.
+        if (MediaService.IsOwn(m.AppId) || m.AppId.Contains("liuxinh", StringComparison.OrdinalIgnoreCase))
+        {
+            if (_mode != Mode.Expanded) SetMode(Mode.Expanded);
+            TabMusic.IsChecked = true;
+            _musicFullView = false;
+            ShowMusicPart();
+            return;
+        }
+
+        // External browser tab or desktop music app: focus existing window/tab only (never open a new one).
+        bool ok = await Task.Run(() => MusicSources.FocusPlayingSource(m.AppId, m.Title, m.Artist, m.SourceApp));
+        if (!ok)
+            ShowToast("\uE8A7", "Không tìm thấy tab nguồn phát", string.IsNullOrEmpty(m.SourceApp) ? m.Title : m.SourceApp);
+    }
 
     private void HomeMusic_Click(object sender, MouseButtonEventArgs e)
     {

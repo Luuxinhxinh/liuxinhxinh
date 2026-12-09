@@ -282,7 +282,8 @@ public partial class MainWindow
             TrackBrush = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
             ProgressBrush = new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF)),
         };
-        r.Toggled += () => { if (!_widgetsEditing) _ = _media.TogglePlayPause(); };
+        r.ToolTip = "Mở tab nguồn phát đang chạy";
+        r.Toggled += () => { if (!_widgetsEditing) _ = FocusPlayingSourceAsync(); };
         return r;
     }
 

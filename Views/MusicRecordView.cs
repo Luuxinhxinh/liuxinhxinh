@@ -40,7 +40,8 @@ public sealed class MusicRecordView : Grid
 
     public MusicRecordView()
     {
-        var face = new Grid { Width = Design, Height = Design };
+        var face = new Grid { Width = Design, Height = Design, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        face.MouseLeftButtonUp += (_, e) => { e.Handled = true; Toggled?.Invoke(); };
 
         face.Children.Add(_ring);
 
@@ -66,7 +67,6 @@ public sealed class MusicRecordView : Grid
             Effect = new DropShadowEffect { BlurRadius = 6, ShadowDepth = 1.5, Direction = 270, Opacity = 0.35 },
         };
         _center.SetResourceReference(Border.BackgroundProperty, "IslandBg");
-        _center.MouseLeftButtonUp += (_, e) => { e.Handled = true; Toggled?.Invoke(); };
         face.Children.Add(_center);
 
         Children.Add(new Viewbox { Child = face, Stretch = Stretch.Uniform });

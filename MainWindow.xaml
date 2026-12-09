@@ -551,7 +551,8 @@
                       <ColumnDefinition Width="Auto"/>
                       <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <v:MusicRecordView x:Name="ArtRecord" Width="56" Height="56" VerticalAlignment="Center"/>
+                    <v:MusicRecordView x:Name="ArtRecord" Width="56" Height="56" VerticalAlignment="Center"
+                                       ToolTip="Mở tab nguồn phát đang chạy"/>
                     <StackPanel Grid.Column="1" Margin="12,0,28,0" VerticalAlignment="Center">
                       <v:WeightWaveText x:Name="TrackTitle" Text="Không có nhạc đang phát" FontSize="14" HorizontalAlignment="Left"/>
                       <TextBlock x:Name="TrackArtist" Text="Phát nhạc từ trình duyệt hoặc ứng dụng" FontSize="11.5"

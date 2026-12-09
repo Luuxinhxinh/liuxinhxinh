@@ -34,4 +34,30 @@ public class MusicSourcesTests
             MusicSources.SearchFor(MusicSources.Named("Яндекс Музыка")!, "Кино — Кукушка"));
         Assert.Null(MusicSources.Named("nothing"));
     }
+
+    [Fact]
+    public void ScoreTabTitleMatchesExactAudioAndFallbackTabs()
+    {
+        int exactAudio = MusicSources.ScoreTabTitle("Lil Wuyn - Diamond ft. NVM - YouTube - Audio playing", "Lil Wuyn - Diamond ft. NVM", "Lil Wuyn Official", "Chrome", true);
+        int exactSilent = MusicSources.ScoreTabTitle("Lil Wuyn - Diamond ft. NVM - YouTube", "Lil Wuyn - Diamond ft. NVM", "Lil Wuyn Official", "Chrome", true);
+        int unrelated = MusicSources.ScoreTabTitle("Inbox - Gmail", "Lil Wuyn - Diamond ft. NVM", "Lil Wuyn Official", "Chrome", true);
+        int audioOnlyPreferred = MusicSources.ScoreTabTitle("SoundCloud - Đang phát âm thanh", "Unknown Track", "Artist", "Chrome", true);
+        int mutedTab = MusicSources.ScoreTabTitle("SoundCloud - Muted", "Unknown Track", "Artist", "Chrome", true);
+
+        Assert.True(exactAudio > exactSilent);
+        Assert.True(exactSilent >= 100);
+        Assert.Equal(0, unrelated);
+        Assert.True(audioOnlyPreferred >= 45);
+        Assert.Equal(0, mutedTab);
+    }
+
+    [Theory]
+    [InlineData("chrome.exe", "chrome", "", "", true)]
+    [InlineData("MSEdge._crx_cinhimbnkkghhklpknlkffjgod", "msedge", "", "", true)]
+    [InlineData("308046B0AF4A39CB", "firefox", "", "", true)]
+    [InlineData("Spotify.exe", "Spotify", "", "", true)]
+    [InlineData("Spotify.exe", "chrome", "", "", false)]
+    [InlineData("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", "ApplicationFrameHost", "Apple Music", "Apple Music", true)]
+    public void ProcessMatchesAppIdRecognizesBrowsersPwasAndApps(string appId, string proc, string winTitle, string sourceApp, bool expected) =>
+        Assert.Equal(expected, MusicSources.ProcessMatchesAppId(appId, proc, winTitle, sourceApp));
 }
